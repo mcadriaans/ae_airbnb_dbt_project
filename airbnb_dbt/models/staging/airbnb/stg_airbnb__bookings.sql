@@ -1,5 +1,6 @@
--- staging/airbnb/stg_airbnb__bookings.sql : 
--- Standardizes raw booking data, handles optional NULLs, and filters out incomplete records.
+-- models/staging/airbnb/stg_airbnb__bookings.sql : 
+-- Standardizes raw booking data, handles optional NULLs, and
+-- prepares records for snapshot processing : BRONZE (source)  --> Staging --> Snaphots
 
 WITH source AS (
     SELECT 

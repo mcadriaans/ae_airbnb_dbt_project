@@ -1,27 +1,28 @@
 # ======================================================================================
 ## STAGING LAYER: Standardization & Data Validity
 ## ======================================================================================
-## This schema audits the cleaning performed in the Staging layer, the first place where
-## raw bronze data is standardized (casing, trimming, type casts, null defaults) and
-## checked against business rules, before the snapshot (SCD2) layer tracks history.
-##
-## STRATEGY: Non-Redundant Testing
-## 1. Physical contract integrity (primary keys, uniqueness, mandatory source fields,
-##    system timestamps) is owned by Bronze and is not repeated here.
-## 2. Staging tests focus on:
-##    - Standardization Results (e.g., accepted_values after LOWER/TRIM/INITCAP)
-##    - Value Validity (e.g., accepted_range on amounts, nights, ratings; not_in_future)
-##    - Cross-Column Logic (e.g., stay_start_date >= booking_date,
-##      cancellation_fee <= booking_amount, source_updated_at >= source_created_at)
-##    - Referential Integrity between staging models (bookings -> listings -> hosts)
-## 3. A not_null test is added here only when staging introduces a new null risk for the
-##    column, or when a cross-column test depends on it. A NULL comparison in SQL evaluates
-##    to unknown, not false, so the expression test would silently pass without it.
-##
-## SEVERITY:
-##    error = the row is analytically unusable without a valid value (revenue, status, dates)
-##    warn  = the row is incomplete but still usable (descriptive or display attributes)
+#- This schema audits the cleaning performed in the Staging layer, the first place where
+#-  raw bronze data is standardized (casing, trimming, type casts, null defaults) and
+#-  checked against business rules, before the snapshot (SCD2) layer tracks history.
+#- 
+#-  STRATEGY: Non-Redundant Testing
+#-  1. Physical contract integrity (primary keys, uniqueness and mandatory source fields)
+#-     is primarily owned by Bronze and is not repeated here unless staging introduces
+#-     a new NULL risk or a downstream business rule depends on the field present.
+#-  2. Staging tests focus on:
+#-     - Standardization Results (e.g., accepted_values after LOWER/TRIM/INITCAP)
+#-     - Value Validity (e.g., accepted_range on amounts, nights, ratings; not_in_future)
+#-    - Cross-Column Logic (e.g., stay_start_date >= booking_date,
+#-       cancellation_fee <= booking_amount, source_updated_at >= source_created_at)
+#-     - Referential Integrity between staging models (bookings -> listings -> hosts)
+#-  3. A not_null test is added here only when staging introduces a new null risk for the
+#-     column, or when a cross-column test depends on it. A NULL comparison in SQL evaluates
+#-    to unknown, not false, so the expression test would silently pass without it.
+#- 
+#- Purpose: Staging: Are values cleaned, standardised and within acceptable business ranges?
+
 ## ======================================================================================
+
 version: 2
 
 models:
@@ -30,15 +31,20 @@ models:
   # ---------------------------------------------------------
   - name: stg_airbnb__bookings
     description: >
-      STAGING: Standardized booking data.
-      Logic: Lowercase IDs/Status, Cast Types, and COALESCE null metrics
-      This layer enforces 'Business Sanity' before the snapshot (SCD2) layer.
+      STAGING: Standardizes and prepares raw booking data for downstream
+      transformations. Trims booking identifiers, normalizes booking statuses to lowercase, 
+      and casts columns to their appropriate data types.
+      Applies business rules such as defaulting missing values to zero.
+      Performs initial data quality and business validity checks before data is captured
+      in the snapshot layer for historical change tracking (SCD Type 2)
 
     # CROSS-COLUMN tests
-    tests:
+    data_tests:
       - dbt_utils.expression_is_true:
           name: booking_date_after_launch
-          description: "Ensures booking date after launch."
+          description: > 
+            Ensures that booking dates are on or after the Airbnb platform 
+            launch date defined by the airbnb_launch_date variable in dbt_project.yml
           arguments:
             expression: "booking_date >= '{{ var('airbnb_launch_date') }}'"
           config:
@@ -46,6 +52,8 @@ models:
 
       - dbt_utils.expression_is_true:
           name: stay_start_date_after_booking_date
+          description: >
+            Ensures that the stay start date is on or after the booking date.
           arguments:
             expression: "stay_start_date >= booking_date"
           config:
@@ -53,6 +61,8 @@ models:
 
       - dbt_utils.expression_is_true:
           name: cancellation_fee_sanity
+          description: >
+            Ensures that the cancellation fee does not exceed the booking amount.
           arguments:
             expression: "cancellation_fee <= booking_amount"
           config:
@@ -60,6 +70,9 @@ models:
 
       - dbt_utils.expression_is_true:
           name: stg_bookings_update_after_create
+          description: >
+            Ensures that the source record's update timestamp is not earlier 
+            than its creation timestamp.
           arguments:
             expression: "source_updated_at >= source_created_at"
           config:
@@ -68,30 +81,24 @@ models:
     columns:
       - name: booking_id
         description: >
-          Business identifier for the  booking sourced from the bronze layer.
-          Standardized  through trimming and casting to VARCHAR to ensure consistent
-          joins across downstream models. This is the natural and primary key for the booking.
-          Uniqueness is enforced at the bronze layer.
-        tests:
-          - not_null:
+          PK: Unique identifier for the booking
+        data_tests:
+          - unique:
+              description: >
+                Ensures trimming and standardizing has not introduced duplicates.
               config:
                 severity: error
-
+                
       - name: listing_id
         description: >
-          Business identifier for the property associated with the booking.
-          Cast to integer and standardized for referential integrity checks
-          against the staging listings model. This is the natural key for the property.
-          Foreign key to stg_airbnb__listings.listing_id.
-        tests:
-          - not_null:
-              description: >
-                Error: Without this test an orphaned/unusable booking row
-                would pass through silently instead of being flagged.
-              config:
-                severity: error
+          FK: Identifier of the property listing associated with the booking.
+          Cast to INTEGER for standardization.
+        data_tests:
           - relationships:
-              description: "Ensures referential integrity between staging models."
+              description: >
+                Ensures that every non-null listing identifier in the staging bookings model matches
+                an existing listing identifier in the staging listings model.
+                An unmatched listing will be flagged for further investigation.
               arguments:
                 to: ref('stg_airbnb__listings')
                 field: listing_id
@@ -100,19 +107,22 @@ models:
 
       - name: booking_status
         description: >
-          Booking lifecycle status. Normalized to lowercase values  to provide
-          consistent categorization for downstream analysis. Acceptable values are 'confirmed' and 'cancelled'.
-        tests:
+          Booking status indicating the current state of the reservation.
+        data_tests:
           - not_null:
               description: >
-                Error: booking_status drives downstream classification and revenue logic
-                (e.g. distinguishing completed bookings from cancellations). A missing value
-                would make the row impossible to categorize correctly. Declared explicitly 
-                rather than relying on accepted_values alone, since NULL handling in accepted_values
-                style checks isn't guaranteed to behave consistently.
+                Ensures every booking has a status value. This is essential for downstream
+                booking classification and revenue calculations, particularly when distinguishing
+                confirmed bookings from cancellations.
+                A missing booking status can compromise downstream model performance.
               config:
                 severity: error
+
           - accepted_values:
+              description: >
+                Ensures booking statuses are restricted to the permitted values: confirmed or
+                cancelled.
+                An unknown booking status could compromise downstream model performance.
               arguments:
                 values: ['confirmed', 'cancelled']
               config:
@@ -121,16 +131,20 @@ models:
       - name: booking_date
         description: >
           Date the booking was created. Standardized to DATE format and validated to occur
-          no earlier than Airbnb's launch date and no later than the current date.
-        tests:
+          on or after Airbnb's platform launch date and not later than the current date.
+        data_tests:
           - not_null:
               description: >
-                Error: required for the booking_date_after_launch and stay_start_date_after_booking_date
-                expression tests to reliably catch bad data. A NULL comparison in SQL evaluates as unknown,
-                not false , so those tests cannot detect a missing booking_date on their own.
+                Ensures every booking has a booking date. This is required for the
+                booking_date_after_launch and stay_start_date_after_booking_date expression
+                tests, as SQL comparisons involving NULL cannot reliably identify missing dates.
               config:
                 severity: error
+
           - not_in_future:
+              description: >
+                Ensures booking dates do not fall after the current date,
+                as future booking creation dates would indicate invalid source data.
               config:
                 severity: error
 
@@ -138,29 +152,34 @@ models:
         description: >
           Guest check-in date. Standardized to DATE format and validated to occur
           on or after the booking date.
-        tests:
+        data_tests:
           - not_null:
               description: >
-                Error: required for stay_start_date_after_booking_date to reliably catch
-                bad data. A NULL comparison in SQL evaluates as unknown, not false, 
-                so this test cannot detect a missing stay_start_date on its own.
+                Ensures every booking has a stay start date. This is required for the
+                stay_start_date_after_booking_date expression test, as SQL comparisons
+                involving NULL cannot reliably identify missing dates.
+                A missing value prevents the cross-column validation from working as intended.
               config:
                 severity: error
 
       - name: nights_booked
         description: >
-          Number of nights included in the reservation. Cast to integer and 
+          Number of nights included in the reservation. Cast to INTEGER and 
           validated against reasonable booking duration limits (1-730 nights). 
-          This ensures data integrity for revenue and occupancy calculations.
-        tests:
+          Used in downstream revenue and occupancy calculations.
+        data_tests:
           - not_null:
               description: >
-                Error: nights_booked is a required input for revenue and occupancy
-                calculations. A missing value would make those calculations impossible or 
-                silently wrong (e.g. treated as zero nights).
+                Ensures every booking has a recorded number of nights.
+                This is required for accurate stay-duration, revenue and occupancy
+                calculations.
               config:
                 severity: error
+
           - dbt_utils.accepted_range:
+              description: >
+                Ensures the number of nights booked falls within the valid range of 1 to 730 nights,
+                preventing zero, negative or unusually long booking durations.
               arguments:
                 min_value: 1
                 max_value: 730  
@@ -172,16 +191,20 @@ models:
         description: >
           Base booking value before additional fees. Cast to a fixed-precision monetary datatype
           to support consistent financial calculations.
-          Validated to be non-negative and within a reasonable range for Airbnb bookings (1-100,000).
-        tests:
+          Validated to be positive and within a reasonable range for Airbnb bookings (1-100,000).
+        data_tests:
           - not_null:
               description: >
-                Error: booking_amount is the core revenue figure for this fact table.
-                A missing value would break revenue totals or silently distort them if
-                treated as zero in downstream computations.
+                Ensures every booking has a recorded base booking amount.
+                This is essential for accurate revenue calculations, as a
+                missing value would compromise downstream financial reporting.
               config:
                 severity: error
+
           - dbt_utils.accepted_range:
+              description: >
+                Ensures the base booking amount falls within the expected range of
+                1 to 100,000.0 preventing zero, negative or unusually high booking amounts.
               arguments:
                 min_value: 1
                 max_value: 100000
@@ -192,48 +215,73 @@ models:
       - name: cleaning_fee
         description: >
           Cleaning fee (if applicable) charged for booking and stored as monetary value.
-          Null values are defaulted to zero to ensure consistent revenue calculations.
-        tests:
+          Null values are defaulted to zero to ensure consistent downstream revenue calculations.
+        data_tests:
           - not_negative:
+              description: >
+                Ensures cleaning fees are zero or positive, preventing invalid negative fee amounts
+                from entering downstream financial calculations.
               config:
                 severity: error    
 
       - name: service_fee
         description: >
           Airbnb's service fee associated with the booking and stored as monetary value.
-          Null values are defaulted to zero to ensure consistent revenue calculations.
-        tests:
+          Missing values are defaulted to zero to ensure consistent downstream revenue calculations.
+        data_tests:
           - not_negative:
+              description: >
+                Ensures service fees are zero or positive, preventing invalid negative fee amounts
+                from entering downstream financial calculations.
               config:
                 severity: error
 
       - name: cancellation_fee
         description: >
           Fee retained when a booking is canceled and stored as monetary value.
-          Null values are defaulted to zero to ensure consistent revenue calculations.
-        tests:
+          Missing values are defaulted to zero to ensure consistent downstream revenue calculations.
+        data_tests:
           - not_negative:
+              description: >
+                Ensures cancellation fees are zero or positive, preventing invalid negative fee amounts 
+                from entering downstream financial calculations.
               config:
                 severity: error
 
       - name: source_created_at
         description: >
           Original record creation timestamp from the source system.
-          Standardized to TIMESTAMP_LTZ and retained for auditability and lineage tracking.
-          Validated to ensure no future timestamps are present, which would indicate data quality issues.
-        tests:
+          Standardized to TIMESTAMP_LTZ and retained for auditability, lineage tracking and
+          comparison with the source update timestamp.
+        data_tests:
+          - not_null:
+              description: >
+                Ensures the source creation timestamp is present, as it is required for the 
+                stg_bookings_update_after_create expression test to reliably validate timestamp ordering.
+                A missing timestamp affects auditability and the cross-column comparison, but booking may
+                still be usable.
+              config:
+                severity: warn
+
           - not_in_future:
+              description: >
+                Ensures the source creation timestamp does not fall after the current date and time,
+                as this would indicate potentially invalid source data.
+                A future timestamp is inconsistent with a record that already exists.
               config:
                 severity: error
 
       - name: source_updated_at
         description: >
           Most recent source-system modification timestamp.
-          Standardized to TIMESTAMP_LTZ and validated to occur on or after
-          the original creation timestamp. This ensures accurate SCD2 history tracking.
-          Validated to ensure no future timestamps are present, which would indicate data quality issues.
-        tests:
+          Standardized to TIMESTAMP_LTZ and used by the snapshot layer to detect record changes
+          and maintain SCD Type 2 history. Validated to occur on or after the original creation
+          timestamp and not later than the current date and time.
+        data_tests:
           - not_in_future:
+              description: >
+                Ensures the source update timestamp does not fall after the current date and time, as
+                this would indicate potentially invalid source data.
               config:
                 severity: error
 

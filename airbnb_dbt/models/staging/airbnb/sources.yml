@@ -1,116 +1,151 @@
 # staging/airbnb/sources.yml : 
-# Source definition file for the raw Airbnb data in the DEV_BRONZE schema. 
-## Describes the physical tables in the source system, their columns, and associated tests for uniqueness, non-null constraints, and referential integrity.
+
+#-- Source definition file for the raw Airbnb data in the DEV_BRONZE schema. 
+#-- Defines the physical source tables, their columns and associated data quality tests.
+#--
+#-- Purpose: Provides a central definition of the raw Airbnb data so dbt models
+#--          can reference source tables consistenly.
+#--          Validates the raw data's structural integrity, uniqueness, completeness,
+#--          and referential integrity (physical data contract)
 
 version: 2
 
 sources:
   - name: airbnb
     description: >
-     Static portfolio dataset.
-     Note: Freshness blocks are omitted as this is a fixed historical load.
-     Validation focuses on 'Physical Contract' (schema and uniqueness).
-
+      Static portfolio dataset.
+      Freshness checks are omitted because this is a fixed historical load.
+      Validation focuses on the raw data's physical structure, uniqueness,
+      completeness, and referential integrity.
     database: AIRBNB
     schema: DEV_BRONZE
-
     tables:
       - name: bronze_bookings
         identifier: BRONZE_BOOKINGS
-        description: "Raw transactional data for every booking."
+        description: > 
+          Raw booking data ingested from Airbnb source dataset.
+          This table contains the original booking records, including booking
+          identifiers, listing references, booking dates, financial amounts,
+          booking status, and source timestamps.
+
+          It represents the raw input for the dbt transformation pipeline.
+          The data is subsequently cleaned and standardized in the Staging layer,
+          captured historically through dbt snapshots, and transformed into 
+          analytical booking fact tables in Gold Core.
         columns:
           - name: booking_id
-            description: "PK: Unique identifier for each Airbnb booking."
-            tests:
+            description: > 
+              PK: Unique identifier for each Airbnb booking.
+            data_tests:
               - unique:
-                  description: "Ensures no duplicates. Critical for SCD2 history tracking."
+                  description: >
+                    Ensures that no two raw booking records share the same identifier.
+                    Required for relaible booking identification and downstream SCD
+                    Type 2 tracking (preserving historical changes in data instead of 
+                    simply overwriting old values).
                   config:
                     severity: error
               - not_null:
-                  description: "Ensures every record is identifiable."
+                  description: >
+                    Every booking  must have an identifier.
                   config:
                     severity: error   
           - name: listing_id
-            description: "FK: Identifier for listing associated with the booking."
-            tests:
+            description: > 
+              FK: Identifier for listing being booked.
+            data_tests:
               - not_null:
                   description: >
-                    Error: a booking with no listing_id is unusable because it cannot be attributed
+                    Every booking must reference a listing.
+                    A booking with no listing_id is unusable because it cannot be attributed
                     to a property, priced, or joined to any dimension.
-                    This is the fact table so a row that fails this test carries no analytical value 
-                    at all.
                   config:
                     severity: error
               - relationships:
                   description: >
-                    Warn, not Error : Verified via manual query that 0 bookings currently
-                    have an orphaned listing_id. Kept as a warn-level safeguard rather than removed,
-                    in case future data refresh introduces a mismatched booking/listing relationship.
+                    The referenced listing must actually exist in bronze_listings.
+                    Verified via manual query that 0 bookings currently have an orphaned 
+                    listing_id. Kept as a warn-level safeguard rather than removed, in case 
+                    future data refresh introduces a mismatched booking/listing 
+                    relationship.
                   arguments:
                     to: source('airbnb', 'bronze_listings')
                     field: listing_id
                   config:
                     severity: warn       
           - name: booking_date
-            description: "Date the booking was made."
-            tests:
+            description: > 
+              Date the booking was placed.
+              A booking without a booking date is harder to analyse in terms
+              of booking trends and lead time.
+            data_tests:
               - not_null:
                   config:
                     severity: warn
           - name: nights_booked
-            description: "Number of nights booked for the stay."
-            tests:
+            description: > 
+              Number of nights included in the stay.
+              A missing number of nights makes the booking difficult to anaylze.
+            data_tests:
               - not_null:
                   config:
                     severity: warn
           - name: booking_amount
-            description: "Base accommodation price."
-            tests:
+            description: >
+              Amount charged for the booking.
+              Required for financial and revenue analysis.
+            data_tests:
               - not_null:
                   config:
                     severity: warn 
           - name: cleaning_fee
-            description: "Cleaning fee associated with the booking."
-            tests:
-              - not_null:
-                  config:
-                    severity: warn
+            description: > 
+              Amount charged for cleaning services.
+              A missing value value indicates that no cleaning fee was assigned.
           - name: service_fee
-            description: "Service fee associated with the booking."
-            tests:
-              - not_null:
-                  config:
-                    severity: warn
+            description: >
+              Amount charged as a service fee for the booking.
+              A missing value value indicates no service fee was assigned.
           - name: cancellation_fee
-            description: "Cancellation fee associated with the booking."
-            tests:
-              - not_null:
-                  config:
-                    severity: warn
+            description: >
+              Amount charged or withheld if the booking is cancelled.
+              A missing value value indicates that no cancellation fee was assigned.
           - name: booking_status
-            description: "Status of the booking (e.g., confirmed, cancelled)."
-            tests:
+            description: >
+              Booking state or outcome for the reservation.
+              A booking needs a status to distinguish confirmed or cancelled bookings.
+            data_tests:
               - not_null:
                   config:
                     severity: warn  
           - name: stay_start_date
-            description: "Start date of the stay."
-            tests:
+            description: >
+              Date the stay begins.
+              A missing value is flagged as a warning in the raw source data and 
+              enforced as a required field in the Staging layer.
+            data_tests:
               - not_null:
                   config:
                     severity: warn              
           - name: created_at
-            description: "Timestamp when the record was first created."
-            tests:
+            description: >
+              Timestamp when the booking record was originally created.
+              A missing creation timestamp is undesirable, but it does not directly 
+              prevent our snapshot from using updated_at to detect changes.
+            data_tests:
               - not_null:
                   config:
                     severity: warn   
           - name: updated_at
-            description: "Timestamp when the record was last updated."
-            tests:
+            description: >
+              Timestamp when the booking record was last updated.
+              This field is used downstream by dbt snapshots to detect changes.
+              If there is a missing value, the snapshot might not be able to reliably identify when the
+              source record changed. This could compromise our SCD Type 2 history.
+            data_tests:
               - not_null:
                   config:
-                    severity: warn              
+                    severity: error             
 
 
       - name: bronze_hosts

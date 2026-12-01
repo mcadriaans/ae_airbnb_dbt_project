@@ -1,7 +1,8 @@
---staging/airbnb/stg_airbnb__hosts.sql : This staging model extracts raw host data from the bronze layer, performs initial data cleaning and standardization,
--- and prepares it for further transformation in the silver layer. It includes data type conversions, trimming of string fields, 
--- and basic formatting to ensure consistency and readiness for downstream processing.
+-- staging/airbnb/stg_airbnb__hosts.sql : 
 
+-- STAGING : Standardizes raw host profile data from the Bronze layer.
+--           Applies string formatting and data type conversions, normalizes response rates, and 
+--           retains source timestamps for auditability and snapshot processing.
 
 
 WITH source AS (
@@ -26,10 +27,10 @@ standardized AS (
         CAST(INITCAP(TRIM(host_name)) AS VARCHAR) AS host_name,
         CAST(host_since AS DATE) AS host_since,
         CAST(INITCAP(TRIM(host_location)) AS VARCHAR) AS host_location,
-        COALESCE(is_superhost, false) AS is_superhost,
+        is_superhost,
         
         -- Host Metrics
-        CAST({{ safe_divide("response_rate" , "100.0", decimals=2) }} AS DECIMAL(18,2)) AS response_rate,
+        CAST({{ safe_divide("response_rate" , "100.0", decimals=4) }} AS DECIMAL(18,4)) AS response_rate,
         CAST(avg_host_rating AS DECIMAL(18,2)) AS avg_host_rating,
 
         -- Metadata tracking

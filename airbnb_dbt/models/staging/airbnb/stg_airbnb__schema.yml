@@ -290,71 +290,80 @@ models:
     # ---------------------------------------------------------
   - name: stg_airbnb__hosts  
     description: >
-       STAGING: Standardized host profiles. 
-       Handles response rate normalization and superhost booleans.     
+       STAGING: Standardizes raw host profile data from the Bronze layer.
+       Trims and formats host names and locations, converts data types,
+       normalizes response rates from percentages to decimals,
+       and retains original boolean values, including NULLS for superhost status. 
+       Prepares consistent host records for snapshot processing and downstream
+       Silver transformations.
 
     # CROSS-COLUMN tests
-    tests:
+    data_tests:
       - dbt_utils.expression_is_true:
           name: stg_hosts_since_after_launch 
+          description: >
+            Ensures that the host's join date is on or after the  Airbnb platform's launch date.
+            A date before the launch date would indicate invalid source data.
           arguments:
             expression: "host_since >= '{{ var('airbnb_launch_date') }}'"
+          config:
+            severity: warn
       - dbt_utils.expression_is_true:
           name: stg_hosts_update_after_create
+          description: >
+            Ensures that the source record's update timestamp is not earlier 
+            than its creation timestamp.
+            An earlier update timestamp would indicate invalid source data
+            and could compromise the snapshot layer's ability to track changes accurately.
           arguments:
             expression: "source_updated_at >= source_created_at"
+          config:
+            severity: error
 
     columns:
       - name: host_id
         description: >
-          Business identifier for the host, sourced from the bronze layer.
-          Cast to integer to ensure consistent joins across downstream models.
-          This is the natural and primary key for the host. Uniqueness is enforced at the bronze layer.
-        tests:
-          - not_null:
-              config:
-                severity: error
+          Natural primary key host identifier sourced from the Bronze layer.
+          Cast to INTEGER to ensure consistent joins across downstream models.
+          This is the natural and primary key for the host. 
+          Bronze already enforces uniquenss and not_null values.
 
       - name: host_name
         description: >
-          Host's display name. Standardized via TRIM and INITCAP to ensure
-          consistent formatting for reporting and display.
-        tests:
-          - not_null:
+          Name of host.
+          Standardized via TRIM and INITCAP to ensure consistent formatting for reporting and display.
+        data_tests:
+          - dbt_utils.expression_is_true:
+              name: host_name_blank
               description: >
-                Warn : host name is used for display/reporting purposes only. A missing 
-                value does not prevent joins, ratings, or performance calculations. The 
-                host record remains fully usable for analysis, just incomplete for name-based 
-                reporting. Consistent with the warn severity already applied at the bronze layer.
+                Flags host names that are empty strings or consist solely of whitespace, which may indicate incomplete or invalid source data.
+              arguments:
+                expression: "TRIM(host_name) != ''"
               config:
                 severity: warn
 
+
       - name: host_since
         description: >
-          Date the host joined the Airbnb platform. Standardized to DATE format
-          and validated to occur on or after Airbnb's launch date.
-        tests:
+          Date the host joined the Airbnb platform. 
+          Standardized to DATE format and validated to occur on or after Airbnb's launch date.
+        data_tests:
           - not_null:
               description: >
-                Warn : host since is required for stg_hosts_since_after_launch 
-                to reliably catch bad data (a NULL comparison in SQL evaluates as unknown,
-                not false, so that expression test cannot detect a missing host_since on
-                its own). Set to warn rather than error because a missing host_since doesn't
-                make the host row unusable; joins, ratings and revenue attribution are unaffected.
-                It only limits tenure-based analysis (e.g. cohort-by-join-date reporting).
+                Required for downstream computation of host tenure.
               config:
                 severity: warn
 
       - name: host_location
         description: >
-          Host's primary geographic location. Standardized via TRIM and INITCAP (title case)
-          for consistent formatting across the dataset.  
+          Host's primary geographic location. 
+          Standardized via TRIM and INITCAP (title case) for consistent formatting across the dataset.  
 
       - name: is_superhost
         description: >
-          Superhost status flag. NULL values from the source are defaulted to false via
-          COALESCE, so every row has a definitive boolean value.
-        tests:
+          Indicator of whether the host is a Superhost.
+          Original boolean values are retained and NULL represents an unknown/unavailable superhost status.
+        data_tests:
           - accepted_values:
               arguments:
                 values: [true, false]
@@ -363,10 +372,10 @@ models:
 
       - name: response_rate
         description: >
-          Percentage of inquiries answered by the host, converted from a 0-100
-          source scale to a 0-1 decimal via the safe_divide macro, rounded to 2
+          Decimal representation of the host's response rate to booking inquiries.
+          Converted from a 0-100 source scale to a 0-1 decimal via the safe_divide macro, rounded to 4
           decimal places.
-        tests:
+        data_tests:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
@@ -377,9 +386,9 @@ models:
 
       - name: avg_host_rating
         description: >
-          Average star rating across all of the host's listings. Cast to a
-          fixed-precision decimal for consistent downstream calculations.
-        tests:
+          Average host rating value.
+          Cast to a fixed-precision DECIMAL for consistent downstream calculations.
+        data_tests:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
@@ -391,20 +400,37 @@ models:
       - name: source_created_at
         description: >
           Original record creation timestamp from the source system.
-          Standardized to TIMESTAMP_LTZ and retained for auditability and lineage tracking.
-          Validated to ensure no future timestamps are present, which would indicate data quality issues.
-        tests:
+          Standardized to TIMESTAMP_LTZ and retained for auditability, lineage tracking and
+          comparison with the source update timestamp.
+        data_tests:
+          - not_null:
+              description: >
+                Ensures the source creation timestamp is present, as it is required for the 
+                stg_hosts_update_after_create expression test to reliably validate timestamp ordering.
+                A missing timestamp affects auditability and the cross-column comparison, but hosts may
+                still be usable.
+              config:
+                severity: warn
+
           - not_in_future:
+              description: >
+                Ensures the source creation timestamp does not fall after the current date and time,
+                as this would indicate potentially invalid source data.
+                A future timestamp is inconsistent with a record that already exists.
               config:
                 severity: error
 
       - name: source_updated_at
         description: >
-          When record was last updated in source system.
-          Standardized to TIMESTAMP_LTZ and retained for auditability and lineage tracking.
-          Validated to ensure no future timestamps are present, which would indicate data quality issues.
-        tests:
+          Most recent source-system modification timestamp.
+          Standardized to TIMESTAMP_LTZ and used by the snapshot layer to detect record changes
+          and maintain SCD Type 2 history. Validated to occur on or after the original creation
+          timestamp and not later than the current date and time.
+        data_tests:
           - not_in_future:
+              description: >
+                Ensures the source update timestamp does not fall after the current date and time, as
+                this would indicate potentially invalid source data.
               config:
                 severity: error
 

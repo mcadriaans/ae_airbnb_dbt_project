@@ -407,7 +407,7 @@ models:
               description: >
                 Ensures the source creation timestamp is present, as it is required for the 
                 stg_hosts_update_after_create expression test to reliably validate timestamp ordering.
-                A missing timestamp affects auditability and the cross-column comparison, but hosts may
+                A missing timestamp affects auditability and the cross-column comparison, but staged hosts may
                 still be usable.
               config:
                 severity: warn
@@ -439,46 +439,44 @@ models:
   # ---------------------------------------------------------
   - name: stg_airbnb__listings
     description: >
-      STAGING: Standardized property inventory. Casts IDs and metrics to consistent
-      types and trims and title cases text fields. Acts as a join anchor
-      for bookings and hosts.
+      STAGING: Standardizes raw listing data from the Bronze layer.
+      Trims and formats property types and location fields, normalizes country names,
+      converts data types for listing attributes and metrics, and retains 
+      source timestamps for auditability and snapshot processing.
+      Prepares consistent listing records for downstream Silver transformations and snapshot processing.
 
     # CROSS-COLUMN tests
-    tests:
+    data_tests:
       - dbt_utils.expression_is_true:
           name: stg_listings_update_after_create
+          description: >
+            Ensures that the source record's update timestamp is not earlier 
+            than its creation timestamp.
+            An earlier update timestamp would indicate invalid source data
+            and could compromise the snapshot layer's ability to track changes accurately.
           arguments:
             expression: "source_updated_at >= source_created_at"
+          config:
+            severity: error
 
     columns: 
       - name: listing_id
         description: >
-          Natural and primary key for the listing, sourced from the bronze layer.
-          Cast to integer to ensure consistent joins across downstream models.
-          Uniqueness is enforced at the bronze layer.
-        tests:
-          - not_null:
-              config:
-                severity: error
+          Natural and primary key for the listing, sourced from the Bronze layer.
+          Cast to INTEGER to ensure consistent joins across downstream models.
+          Bronze already enforces uniqueness and not_null values.
 
       - name: host_id
         description: >
-          Business identifier for the host, who owns the listing.
-          Cast to integer so it joins cleanly to the staging hosts model.
-          Foreign key to stg_airbnb__hosts.host_id.
-        tests:
-          - not_null:
-              description: >
-                Warn : A listing wiht no host_id is still usable on its own.
-                Only host-level rollups are affected. Consistent with the warn 
-                severity in bronze.
-              config:
-                severity: warn
+          FK: Identifier of the host associated with the listing.
+          Cast to INTEGER for standardization and validated to ensure referential integrity with the 
+          staging hosts model.
+        data_tests:
           - relationships:
               description: >
-                Warn : Verified via manual query that 0 listings currently have 
-                an orphaned host_id. Kept as a safeguard in case a future data
-                refresh introduces a mismatch.
+                Ensures that every non-null host identifier in the staging listings model matches
+                an existing host identifier in the staging hosts model.
+                An unmatched host will be flagged for further investigation.
               arguments:
                 to: ref('stg_airbnb__hosts')
                 field: host_id
@@ -490,7 +488,7 @@ models:
           Type of property (e.g. House, Condo, Loft, Boutique Hotel or Apartment). 
           Standardized via TRIM and INITCAP so the same type is always spelled
           the same way.
-        tests:
+        data_tests:
           - accepted_values:
               arguments:
                 values: ['House', 'Condo', 'Loft', 'Boutique Hotel', 'Apartment']
@@ -501,17 +499,58 @@ models:
         description: >
           City where the property is located. Standardized via TRIM and INITCAP
           for consistent grouping and reporting.
+        data_tests:
+          - dbt_utils.expression_is_true:
+              name: city_blank_check
+              description: >
+                Flags city values that are empty strings or consist solely of whitespace, which may indicate
+                incomplete or invalid source data.
+              arguments:
+                expression: "TRIM(city) != ''"
+              config:
+                severity: warn
+          - relationships:
+              description: >
+                Ensures that every non-null city value in the staging listings model matches
+                an existing city value in the country_cities seed.
+                An unmatched city will be flagged for further investigation.
+              arguments:
+                to: ref('country_cities')
+                field: admin 
+              config:
+                severity: warn
 
       - name: country
         description: >
           Country where the property is located. Standardized via TRIM and INITCAP 
-          for consistent grouping and reporting.
+          for consistent grouping and reporting. Also normalized to a consistent set of country names
+          for common abbreviations and variations.
+        data_tests:
+          - dbt_utils.expression_is_true:
+              name: country_blank_check
+              description: >
+                Flags country values that are empty strings or consist solely of whitespace, which may indicate
+                incomplete or invalid source data.
+              arguments:
+                expression: "TRIM(country) != ''"
+              config:
+                severity: warn
+          - relationships:
+              description: >
+                Ensures that every non-null country value in the staging listings model matches
+                an existing country value in the country_cities seed.
+                An unmatched country will be flagged for further investigation.
+              arguments:
+                to: ref('country_cities')
+                field: country
+              config:
+                severity: warn
 
       - name: accommodates
         description: >
           Maximum number of guests the property can hold. Cast to integer
           and validated to be between 1 and 30.
-        tests:
+        data_tests:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 1
@@ -524,7 +563,7 @@ models:
         description: >
           Number of bedrooms. Cast to integer and validated to be between 0 and 20. 
           Zero is valid and represents a studio.
-        tests:
+        data_tests:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
@@ -537,7 +576,7 @@ models:
         description: >
           Number of bathrooms. Cast to a fixed-precision decimal so half
           bathrooms (e.g. 1.5) are kept. Validated to be between 0.5 and 10.
-        tests:
+        data_tests:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0.5
@@ -551,7 +590,7 @@ models:
           Base nightly price of the listing. Cast to a fixed-precision monetary
           decimal for consistent financial calculations. Validated to be between
           1 and 50,000.
-        tests: 
+        data_tests: 
           - not_null:
               description: >
                 Warn: price_per_night is a listing attribute used for pricing
@@ -566,23 +605,30 @@ models:
                 inclusive: true
               config:
                 severity: warn
-
       - name: source_created_at
         description: >
           Original record creation timestamp from the source system.
-          Standardized to TIMESTAMP_LTZ and retained for auditability and lineage tracking.
-          Validated to ensure no future timestamps are present, which would indicate data quality issues.
-        tests:
+          Standardized to TIMESTAMP_LTZ and retained for auditability, lineage tracking and
+          comparison with the source update timestamp.
+        data_tests:
           - not_in_future:
+              description: >
+                Ensures the source creation timestamp does not fall after the current date and time,
+                as this would indicate potentially invalid source data.
+                A future timestamp is inconsistent with a record that already exists.
               config:
-                severity: error     
+                severity: error
 
       - name: source_updated_at
         description: >
-          When record was last updated in source system.
-          Standardized to TIMESTAMP_LTZ and retained for auditability and lineage tracking.
-          Validated to ensure no future timestamps are present, which would indicate data quality issues.
-        tests:
-          - not_in_future:
-              config:
-                severity: error
+          Most recent source-system modification timestamp.
+          Standardized to TIMESTAMP_LTZ and used by the snapshot layer to detect record changes
+          and maintain SCD Type 2 history. Validated to occur on or after the original creation
+          timestamp and not later than the current date and time.
+        data_tests:
+            - not_in_future:
+                description: >
+                  Ensures the source update timestamp does not fall after the current date and time, as
+                  this would indicate potentially invalid source data.
+                config:
+                  severity: error

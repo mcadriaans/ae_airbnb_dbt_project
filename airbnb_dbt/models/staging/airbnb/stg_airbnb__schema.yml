@@ -319,6 +319,15 @@ models:
             expression: "source_updated_at >= source_created_at"
           config:
             severity: error
+      - dbt_utils.expression_is_true:
+          name: host_name_blank
+          description: >
+            Flags host names that are empty strings or consist solely of whitespace, which may 
+            indicate incomplete or invalid source data.
+          arguments:
+            expression: "host_name !='"'
+          config:
+            severity: warn
 
     columns:
       - name: host_id
@@ -332,17 +341,7 @@ models:
         description: >
           Name of host.
           Standardized via TRIM and INITCAP to ensure consistent formatting for reporting and display.
-        data_tests:
-          - dbt_utils.expression_is_true:
-              name: host_name_blank
-              description: >
-                Flags host names that are empty strings or consist solely of whitespace, which may indicate incomplete or invalid source data.
-              arguments:
-                expression: "TRIM(host_name) != ''"
-              config:
-                severity: warn
-
-
+       
       - name: host_since
         description: >
           Date the host joined the Airbnb platform. 

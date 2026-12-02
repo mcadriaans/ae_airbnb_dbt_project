@@ -29,7 +29,7 @@ standardized AS (
 
         -- Dimensions
         CAST(INITCAP(TRIM(property_type)) AS VARCHAR) AS property_type,
-        CAST(INITCAP(TRIM(city)) AS VARCHAR) AS city,
+        CAST(TRIM(city) AS VARCHAR) AS city,
         CAST(
                 CASE UPPER(TRIM(country))
                     WHEN 'UNITED STATES OF AMERICA' THEN 'United States'
@@ -55,6 +55,41 @@ standardized AS (
         CAST(updated_at AS timestamp_ltz) AS source_updated_at
 
     FROM source
+),
+city_reference AS (
+    SELECT 
+        LOWER(TRIM(admin)) AS city_key,
+        CASE 
+            WHEN UPPER(TRIM(country)) = 'KOREA, SOUTH' THEN 'south korea'
+            WHEN UPPER(TRIM(country)) = 'KOREA, NORTH' THEN 'north korea'
+            ELSE LOWER(TRIM(country))
+        END AS country_key,
+        MIN(TRIM(admin)) AS city_name
+    FROM {{ ref('country_cities') }}
+    WHERE admin IS NOT NULL
+        AND country IS NOT NULL
+    GROUP BY 1, 2
+),
+final AS (
+    SELECT 
+        s.* EXCLUDE (city),
+        COALESCE(cr.city_name, s.city) AS city
+    FROM standardized AS s
+    LEFT JOIN city_reference AS cr
+        ON LOWER(TRIM(s.city)) = cr.city_key
+        AND LOWER(TRIM(s.country)) = cr.country_key
 )
 
-SELECT * FROM standardized
+SELECT 
+    listing_id,
+    host_id,
+    property_type,
+    city,
+    country,
+    accommodates,
+    bedrooms,
+    bathrooms,
+    price_per_night,
+    source_created_at,
+    source_updated_at
+FROM final

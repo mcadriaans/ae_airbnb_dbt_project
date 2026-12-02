@@ -325,7 +325,7 @@ models:
             Flags host names that are empty strings or consist solely of whitespace, which may 
             indicate incomplete or invalid source data.
           arguments:
-            expression: "host_name !='"'
+            expression: "host_name !=''"
           config:
             severity: warn
 

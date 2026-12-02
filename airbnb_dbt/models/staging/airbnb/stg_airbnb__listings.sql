@@ -1,5 +1,8 @@
---stg_airbnb__listings.sql 
--- -- Standardizes property inventory data and prepares Star Schema join anchors.
+-- staging/airbnb/stg_airbnb__listings.sql : 
+
+-- STAGING : Standardizes raw listing data from the Bronze layer.
+--           Applies string formatting, country value standardization, and data type conversions, 
+--           and retains source timestamps for auditability and further snapshot processing downstream.
 
 
 WITH source AS (
@@ -29,14 +32,14 @@ standardized AS (
         CAST(INITCAP(TRIM(city)) AS VARCHAR) AS city,
         CAST(
                 CASE UPPER(TRIM(country))
-                    WHEN 'UNITED STATES OF AMERICA' THEN 'United States of America'
+                    WHEN 'UNITED STATES OF AMERICA' THEN 'United States'
                     WHEN 'UNITED KINGDOM' THEN 'United Kingdom'
-                    WHEN 'U.S.A.' THEN 'United States of America'
+                    WHEN 'U.S.A.' THEN 'United States'
                     WHEN 'U.K.' THEN 'United Kingdom'
-                    WHEN 'USA' THEN 'United States of America'
+                    WHEN 'USA' THEN 'United States'
                     WHEN 'UK' THEN 'United Kingdom'
-                    WHEN 'US' THEN 'United States of America'
-                    WHEN 'UNITED STATES' THEN 'United States of America'
+                    WHEN 'US' THEN 'United States'
+                    WHEN 'UNITED STATES' THEN 'United States'
                 ELSE INITCAP(TRIM(country)) 
             END AS VARCHAR
         ) AS country,

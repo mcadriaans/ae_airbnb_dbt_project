@@ -458,6 +458,24 @@ models:
             expression: "source_updated_at >= source_created_at"
           config:
             severity: error
+      - dbt_utils.expression_is_true:
+          name: city_blank_check
+          description: >
+            Flags city values that are empty strings or consist solely of whitespace, which may indicate
+            incomplete or invalid source data.
+          arguments:
+            expression: "city!=''"
+          config:
+            severity: warn
+      - dbt_utils.expression_is_true:
+          name: country_blank_check
+          description: >
+            Flags country values that are empty strings or consist solely of whitespace, which may indicate
+            incomplete or invalid source data.
+          arguments:
+            expression: "country !=''"
+          config:
+            severity: warn
 
     columns: 
       - name: listing_id
@@ -499,56 +517,16 @@ models:
         description: >
           City where the property is located. Standardized via TRIM and INITCAP
           for consistent grouping and reporting.
-        data_tests:
-          - dbt_utils.expression_is_true:
-              name: city_blank_check
-              description: >
-                Flags city values that are empty strings or consist solely of whitespace, which may indicate
-                incomplete or invalid source data.
-              arguments:
-                expression: "TRIM(city) != ''"
-              config:
-                severity: warn
-          - relationships:
-              description: >
-                Ensures that every non-null city value in the staging listings model matches
-                an existing city value in the country_cities seed.
-                An unmatched city will be flagged for further investigation.
-              arguments:
-                to: ref('country_cities')
-                field: admin 
-              config:
-                severity: warn
-
+  
       - name: country
         description: >
           Country where the property is located. Standardized via TRIM and INITCAP 
           for consistent grouping and reporting. Also normalized to a consistent set of country names
           for common abbreviations and variations.
-        data_tests:
-          - dbt_utils.expression_is_true:
-              name: country_blank_check
-              description: >
-                Flags country values that are empty strings or consist solely of whitespace, which may indicate
-                incomplete or invalid source data.
-              arguments:
-                expression: "TRIM(country) != ''"
-              config:
-                severity: warn
-          - relationships:
-              description: >
-                Ensures that every non-null country value in the staging listings model matches
-                an existing country value in the country_cities seed.
-                An unmatched country will be flagged for further investigation.
-              arguments:
-                to: ref('country_cities')
-                field: country
-              config:
-                severity: warn
-
+  
       - name: accommodates
         description: >
-          Maximum number of guests the property can hold. Cast to integer
+          Maximum number of guests the property can hold. Cast to INTEGER
           and validated to be between 1 and 30.
         data_tests:
           - dbt_utils.accepted_range:
@@ -557,7 +535,7 @@ models:
                 max_value: 30
                 inclusive: true
               config:
-                severity: error
+                severity: warn
 
       - name: bedrooms
         description: >

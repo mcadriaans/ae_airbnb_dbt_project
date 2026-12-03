@@ -514,9 +514,11 @@ models:
 
       - name: city
         description: >
-          City where the property is located. Standardized via TRIM and INITCAP
-          for consistent grouping and reporting.
-  
+          City where the property is located. Standardized by trimming the source city and using
+          the reference seed's naming convention when a match exists. Retains the trimmed source 
+          city when no match exists. Unmatched city-country combinations are monitored through
+          audit_listing_city_country_unmatched model and test_no_unmatched_cities_in_seed test 
+          to ensure the reference seed is updated as new cities are added to the source data.
       - name: country
         description: >
           Country where the property is located. Standardized via TRIM and INITCAP 

@@ -16,7 +16,7 @@ WITH unique_locations AS (
 geo_reference AS (
     SELECT 
         id AS city_id,
-        INITCAP(TRIM(city_ascii)) AS city,
+        INITCAP(TRIM(admin)) AS city,
         CAST(
             CASE UPPER(TRIM(country))
                 -- Handle common country name variations

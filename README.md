@@ -1,6 +1,22 @@
 # Airbnb Revenue Integrity & Cancellation Analytics <img align="left" width="68" height="80" src="https://github.com/user-attachments/assets/dd0be3c7-0781-4502-9198-8e2527d50a48"/>
 <br clear="left"/>
 
+
+Skills showcased
+
+
+<img width="761" height="202" alt="image" src="https://github.com/user-attachments/assets/d4a0a8a9-e0a6-4dd5-b9c7-4e04be7f14d3" />
+
+<img width="761" height="435" alt="image" src="https://github.com/user-attachments/assets/be8b4b13-0ef1-42c9-8165-42a01043b8f0" />
+
+* Data-quality strategy and exception monitoring.
+* Business-rule translation into SQL.
+* Data lineage and auditability.
+* Metric definitions and financial reconciliation.
+* Understanding the limitations of reference datasets.
+* Designing reusable SQL macros.
+* Debugging and investigating data problems.
+
 ## Overview
 This project models Airbnb-style booking data using **dbt**, **Snowflake**, and **Tableau**, transforming raw transactional data into a governed, tested warehouse — and surfacing actionable insight on revenue loss, recovery potential, and market risk.
 It demonstrates a full analytics engineering workflow: medallion architecture, layered testing, SCD1/SCD2 modeling, and a dashboard powered directly by dbt marts.

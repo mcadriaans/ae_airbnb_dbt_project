@@ -16,6 +16,13 @@
 version: 2
 
 sources:
+  - name: airbnb_test
+    description: Experimental source tables for isolated dbt snapshot testing.
+    database: AIRBNB
+    schema: DBT_TEST
+    tables:
+        - name: test_bookings
+        
   - name: airbnb
     description: >
       Static portfolio dataset.

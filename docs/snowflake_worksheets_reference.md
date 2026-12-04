@@ -100,7 +100,7 @@ CREATE OR REPLACE TABLE BRONZE_BOOKINGS (
 );
 
 --SHOW TABLES IN SCHEMA AIRBNB.DEV_BRONZE;
-
+```
 **Tables created:**
 - `BRONZE_HOSTS`
 - `BRONZE_LISTINGS`
@@ -109,8 +109,6 @@ CREATE OR REPLACE TABLE BRONZE_BOOKINGS (
 These tables hold the raw Airbnb source data loaded from AWS S3.
 
 The Bronze layer preserves the original source data before it is transformed by dbt.
-
----
 
 ## Worksheet 03 – AWS S3 Integration & Bronze Data Loading
 
@@ -232,7 +230,7 @@ The storage integration requires configuration on both sides:
 **Purpose:** Investigate and test dbt snapshot behaviour in an isolated environment before applying configuration changes to the main project.
 
 ```sql
-``
+```
 
 The experiments are intended to help verify how dbt handles historical record changes and source-row deletions.
 
@@ -272,7 +270,7 @@ The results should be documented before deciding whether any snapshot configurat
 
 **Note:** Worksheet 04 is for isolated development and testing. It is not a required step when running the normal Airbnb dbt pipeline.
 
-```
+
 
 ## Project Architecture Reference
 

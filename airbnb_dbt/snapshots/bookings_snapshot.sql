@@ -5,14 +5,17 @@
 -- Result: One booking_id can have multiple rows (one per version)
 -- Analyst usage: Filter WHERE dbt_valid_to IS NULL for latest, or query full history for cohort analysis.
 
+
+-- hard_delete = 'new_record' : When a row is deleted from the source table, dbt creates a new record in the snapshot with dbt_valid_to set to the current timestamp, preserving history. This allows analysts to see when a booking was removed from the source data.
 {% snapshot bookings_snapshot %}
     {{
         config(
             target_schema='snapshots',
             unique_key='booking_id',
             strategy='timestamp',
-            updated_at='source_updated_at'
-        )
+            updated_at='source_updated_at',
+            hard_delete= 'new_record'  
+        )    
     }}
 
     SELECT

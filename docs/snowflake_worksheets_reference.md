@@ -272,7 +272,7 @@ The results should be documented before deciding whether any snapshot configurat
 
 **Note:** Worksheet 04 is for isolated development and testing. It is not a required step when running the normal Airbnb dbt pipeline.
 
----
+```
 
 ## Project Architecture Reference
 

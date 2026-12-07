@@ -390,9 +390,6 @@ SELECT
 FROM TEST_BOOKINGS_SNAPSHOT
 ORDER BY BOOKING_ID, DBT_VALID_FROM;
 ```
-
-### What we want to investigate
-
 We want to see whether dbt creates a new historical record for `TEST002` to indicate that it was deleted.
 
 With `hard_deletes='new_record'`, the expected behaviour is:
@@ -403,8 +400,19 @@ With `hard_deletes='new_record'`, the expected behaviour is:
 - The deletion record has `DBT_IS_DELETED = TRUE`.
 
 This allows the snapshot history to distinguish between a record that is currently active and one that has been physically removed from the source.
+### Inspect source table 
 
-**Result:** Record the actual output after running the experiment and verify that the deletion marker behaves as expected.
+```sql
+-- TEST002 should no longer appear in the source table 
+USE DATABASE AIRBNB;
+USE SCHEMA DBT_TEST;
+
+SELECT *
+FROM TEST_BOOKINGS
+WHERE BOOKING_ID = 'TEST002';
+```
+
+
 
 ---
 

@@ -1,5 +1,9 @@
--- tests/generic/not_in_future.sql:
--- The test fails rows where column_name is greater than the current timestamp, which indicates a future date that should not exist in the data.
+-- macros/tests/not_in_future.sql:
+
+--# This test checks that the specified timestamp column does not contain future dates
+--# or times.
+--# Fails when one/more records have a timestamp later than the current timestamp
+--# plus the configured 1 minute buffer.
 
 {% test not_in_future(model, column_name) %}
 

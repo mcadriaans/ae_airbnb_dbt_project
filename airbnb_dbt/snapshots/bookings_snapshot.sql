@@ -1,12 +1,25 @@
--- snapshots/bookings_snapshot.sql : Uses timestamp strategy to watch updated_at and track history.
+-- snapshots/bookings_snapshot.sql : 
 
--- SCD2 Snapshot: Tracks all booking versions over time
--- When booking_status or any column changes, creates new version with dbt_valid_from/to
--- Result: One booking_id can have multiple rows (one per version)
--- Analyst usage: Filter WHERE dbt_valid_to IS NULL for latest, or query full history for cohort analysis.
+-- Uses timestamp strategy to track booking history over time.
+--
+-- SCD Type 2 Snapshot:
+-- Tracks historical versions of each booking.
+-- dbt detects changes when source_updated_at advances.
+-- Each version is recorded with dbt_valid_from to dbt_valid_to timestamps.
+-- A single booking_id can therefore have multiple historical records.
+--
+-- Analyst usage:
+-- Use dbt_valid_to IS NULL to filter for the most recent version of each booking.
+-- For current operational reporting, also exclude records where dbt_is_deleted = TRUE.
+-- Historical versions can be queried for trend analysis, auditing and investigation
+-- of booking changes over time.
+--
+-- hard_deletes = 'new_record': 
+-- When a booking is deleted from the source, dbt closes the previous snapshot
+-- version and creates a deletion record marked with dbt_is_deleted = TRUE.
+-- This preserves the historical record and indicates that the booking has 
+--been removed from the source.
 
-
--- hard_delete = 'new_record' : When a row is deleted from the source table, dbt creates a new record in the snapshot with dbt_valid_to set to the current timestamp, preserving history. This allows analysts to see when a booking was removed from the source data.
 {% snapshot bookings_snapshot %}
     {{
         config(
@@ -14,7 +27,7 @@
             unique_key='booking_id',
             strategy='timestamp',
             updated_at='source_updated_at',
-            hard_delete= 'new_record'  
+            hard_deletes= 'new_record'  
         )    
     }}
 
@@ -30,7 +43,7 @@
         service_fee,
         cancellation_fee,
         source_created_at,
-        source_updated_at :: TIMESTAMP_NTZ AS source_updated_at
+        source_updated_at::TIMESTAMP_NTZ AS source_updated_at
     FROM {{ ref('stg_airbnb__bookings') }}
     
 {% endsnapshot %}

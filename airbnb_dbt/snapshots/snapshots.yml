@@ -1,29 +1,57 @@
 ## snapshots/snapshots.yml
 
+# ======================================================================================
+## SNAPSHOT LAYER: Historical Integrity & Temporal Validity
+## ======================================================================================
+#- This schema tests whether the historical records created by dbt snapshots are
+#- structurally and temporally reliable.
+#-
+#-  STRATEGY: Non-Redundant Testing
+#-  1. Snapshot tests focus on the integrity of the historical records created by dbt.
+#-     They validate:
+#-      - Version Identity: dbt_scd_id must be unique and not null for evry version.
+#-      - Business Key Integrity: 
+#-      - Temporal Validity: dbt_valid_from must be present and not in the future;
+#-        dbt_valid_to must not precede dbt_valid_from.
+#-      - Historical Consistency: validity periods of different versions of the same 
+#-        booking/host/listing must not overlap.
+#-      - Source Timestamp Integrity: source_updated_at must be present because the timestamp
+#-        strategy relies on it to detect changes.
+#-  
+#-  2. Tests are selected to protect snapshot specific requirements rather than repeat
+#-     standardization, business validity and referential integrity checks already 
+#-     addressed in upstream models. In other words we test what can go wrong 
+#-     specifically because data is versioned over time.
+#-
+#-  3. NULL handling is considered when defining temporal and expression tests.
+#-     SQL comparisons involving NULL evaluate to unknown rather than false.
+#-     Therefore, required fields must have appropriate not_null tests to ensure 
+#-     that expression tests cannot silently pass because of missing values. 
+
+#-  Analyst instructions:
+#- - Latest snapshot version: dbt_valid_to IS NULL
+#- - Active booking: dbt_valid_to IS NULL AND dbt_is_deleted = FALSE
+## ======================================================================================
 
 version: 2
 
 snapshots:
 
   # ---------------------------------------------------------
-  # 1. BOOKINGS STAGING
+  # 1. BOOKINGS SNAPSHOT
   # ---------------------------------------------------------
   - name: bookings_snapshot
     description: >
         SCD2 AUDIT LAYER: tracks historical changes to bookings over time.
         Grain: One row per version of a booking (not one row per booking).
-    
-        
-        KEY TRANSITION:
-        - Bronze(source) / Staging : booking_id is PK (one row per booking)
-        - Snapshot (this layer): dbt_scd_id is PK (one row per booking VERSION)
+          * Bronze(source) / Staging : booking_id is PK (one row per booking)
+          * Snapshot (this layer): dbt_scd_id is PK (one row per booking VERSION)
 
-  
         TECHNICAL APPROACH:
         - Uses strategy='timestamp' against the source_updated_at column to detect changes.
         - When source_updated_at advances, dbt automatically:
         1. Closes the previous version:
-           dbt_valid_to = the detetction timestamp.
+           dbt_valid_to = the detection timestamp.
         2. Opens a new version:
            dbt_valid_from = the detection timestamp, 
            dbt_valid_to = NULL (current state).
@@ -34,64 +62,82 @@ snapshots:
     
         - SELECT all WHERE booking_id = 'X' ORDER BY dbt_valid_from
           → full history of booking X, including all changes over time.
-    tests:
+    data_tests:
       - dbt_utils.expression_is_true:
-          name: bookings_snapshot_valid_to_after_from
-          description: "Technical Check: Records cannot end before they begin."
+          name: bookings_snapshot_valid_to_after_valid_from
+          description: >
+            Checks that an individual version's end date is not before its start date.
           arguments:
             expression: "dbt_valid_to >= dbt_valid_from OR dbt_valid_to IS NULL"
+
+      - no_overlapping_snapshot_versions:
+          description: >
+            Check for overlaps in timestamp between different versions of a booking_id.
+          arguments:
+            business_key: booking_id
   
     columns:
       - name: booking_id
-        description: "Natural Key: Original booking identifier from source system (UUID)."
-        tests:
+        description: >
+          Unique identifier for the booking.
+        data_tests:
           - not_null:
+              description: >
+                Every historical version must belong to a booking.
               config:
                 severity: error
           - unique:
-              name: bookings_snapshot_unique_current_record
+              name: bookings_snapshot_unique_open_version
               description: >
-                Technical Check: Each booking_id can only have exactly one active version at a time.
-                This test checks that there are no duplicates with the same booking_id and dbt_valid_to IS NULL.
+                Checks that each booking_id appears only one open snapshot version
+                (dbt_valid_to IS NULL), including deleted records.
               config:
                 where: "dbt_valid_to IS NULL"
       - name: source_updated_at
         description: >
-          Technical Column: The timestamp of the last update to this booking in the source system.
-          This column is used by dbt to detect changes to the booking record and trigger a new 
-          version in the snapshot.
-          Already tested for integrity at the staging layer (not_in_future, not_null, etc.), so no
-          need to test here, since snapshot does not modify this column, it just uses it to detect changes.
-
-      # Audit SCD2 TECHNICAL COLUMNS
+          Last update timestamp from the source system.
+          Used by timestamp strategy to detect changes between snapshot runs.
+        data_tests:
+          - not_null:
+              description: >
+                This field must never be NULL because dbt relies on it to detect
+                changes between snapshot runs.
+              config:
+                  severity: error
+              
       - name: dbt_scd_id
         description: >
-          PK: The primary key of the snapshot layer. Generated by dbt; one unique row per booking version.
-        tests:
+          Surrogate identifier for the slowly changing dimension record.
+        data_tests:
           - unique:
+              description: >
+                Each historical version needs its own identifier.
               config:
                 severity: error
           - not_null:
+              description: >
+                Each historical version needs an identifier.
               config:
                 severity: error
 
       - name: dbt_valid_from
         description: >
-          Audit: When this specific version of the booking was first detected.
-        tests:
+          Starting timestamp from which the record is considered valid.
+        data_tests:
           - not_null:
+              description: >
+                Each historical version needs a start timestamp.
               config:
                 severity: error
           - not_in_future:
+              description: >
+                Prevents future-dated versions.
               config:
                 severity: error
 
       - name: dbt_valid_to
         description: >
-          Audit: when this version was closed (i.e. when a new version was detected). NULL indicates this is the current (still-open)
-          version of the booking. When populated, this timestamp indicates a change that has already happened,
-          so it should never be a future date. However, a violation here affect point-in-time historical queries for this one row,
-          not the table's overall integrity, so this test is a warning, not an error.
+          Timestamp until which the record is considered valid.
         tests:
           - not_in_future:
               config:

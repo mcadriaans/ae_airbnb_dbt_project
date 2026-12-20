@@ -9,7 +9,7 @@
 #-  STRATEGY: Non-Redundant Testing
 #-  1. Snapshot tests focus on the integrity of the historical records created by dbt.
 #-     They validate:
-#-      - Version Identity: dbt_scd_id must be unique and not null for evry version.
+#-      - Version Identity: dbt_scd_id must be unique and not null for every version.
 #-      - Business Key Integrity: 
 #-      - Temporal Validity: dbt_valid_from must be present and not in the future;
 #-        dbt_valid_to must not precede dbt_valid_from.
@@ -30,7 +30,7 @@
 
 #-  Analyst instructions:
 #- - Latest snapshot version: dbt_valid_to IS NULL
-#- - Active booking: dbt_valid_to IS NULL AND dbt_is_deleted = FALSE
+#- - Active booking/host/listing: dbt_valid_to IS NULL AND dbt_is_deleted = 'False'
 ## ======================================================================================
 
 version: 2
@@ -57,11 +57,26 @@ snapshots:
            dbt_valid_to = NULL (current state).
 
         HOW ANALYSTS USE IT:
-        - SELECT all WHERE booking_id = 'X' AND  dbt_valid_to IS NULL
-          →  current state of booking X
-    
-        - SELECT all WHERE booking_id = 'X' ORDER BY dbt_valid_from
-          → full history of booking X, including all changes over time.
+        - Latest snapshot version:
+          SELECT * FROM bookings_snapshot
+          WHERE booking_id = 'X'
+           AND dbt_valid_to IS NULL
+          -> Returns the latest version of booking X.
+             This may include a deletion marker.
+
+        - Active booking record:
+          SELECT * FROM bookings_snapshot
+          WHERE booking_id = 'X'
+           AND dbt_valid_to IS NULL
+           AND dbt_is_deleted = 'False'
+          -> Returns the current active booking record, excluding deletion markers.
+
+        - Full booking history:
+          SELECT * FROM bookings_snapshot
+          WHERE booking_id = 'X'
+          ORDER BY dbt_valid_from 
+          -> Returns all historical versions of booking X, including changes
+             and deletion markers.
     data_tests:
       - dbt_utils.expression_is_true:
           name: bookings_snapshot_valid_to_after_valid_from
@@ -87,12 +102,12 @@ snapshots:
               config:
                 severity: error
           - unique:
-              name: bookings_snapshot_unique_open_version
+              name: bookings_snapshot_unique_active_record
               description: >
-                Checks that each booking_id appears only one open snapshot version
-                (dbt_valid_to IS NULL), including deleted records.
+                Ensures that there is only one active bookings record per booking_id.
+                A deletion marker is not an active booking record, so it should be excluded.
               config:
-                where: "dbt_valid_to IS NULL"
+                where: "dbt_valid_to IS NULL AND dbt_is_deleted = 'FALSE'"
       - name: source_updated_at
         description: >
           Last update timestamp from the source system.
@@ -142,6 +157,29 @@ snapshots:
           - not_in_future:
               config:
                 severity: warn
+
+      - name: dbt_is_deleted
+        description: >
+          Indicates whether this snapshot version represents a deletion 
+          from the source system.
+          False: normal booking record
+          True: deletion record created by hard_deletes='new_record'
+        # Test purpose:
+        # not_null: Ensures the deletion status is present.
+        # accepted_values: Ensures the deletion status is valid.
+        tests:
+          - not_null:
+              description: >
+                Ensures every snapshot version has an explicit deletion status.
+                A NULL value would make it impossible to reliably distinguish 
+                an active record from a deletion marker.
+          - accepted_values:
+              description: >
+                Ensures the deletion status contains only the expected values.
+                True identifies a deletion marker; False identifies a normal
+                snapshot record.
+              values: ["True", "False"]
+               
 # ---------------------------------------------------------
   # 2. HOST SNAPSHOTS
   # ---------------------------------------------------------
@@ -163,23 +201,43 @@ snapshots:
         - Uses strategy='timestamp' against the source_updated_at column to detect changes.
         - When source_updated_at advances, dbt automatically:
         1. Closes the previous version: 
-           dbt_valid_to = the new sourve_updated_at value.
+           dbt_valid_to = the new source_updated_at value.
         2. Opens a new version: 
-          dbt_valid_from = the new aource_updated_at value,
+          dbt_valid_from = the new source_updated_at value,
           dbt_valid_to = NULL (current state).
 
         HOW ANALYSTS USE IT:
-        - SELECT all WHERE host_id = 'X' AND  dbt_valid_to IS NULL
-          →  current state of host X
-    
-        - SELECT all WHERE host_id = 'X' ORDER BY dbt_valid_from
-          → full history of host X, including all changes over time.
+        - Latest snapshot version:
+          SELECT * FROM hosts_snapshot
+          WHERE host_id = 'Y'
+           AND dbt_valid_to IS NULL
+          -> Returns the latest version of host Y.
+             This may include a deletion marker.
+
+        - Active host record:
+          SELECT * FROM hosts_snapshot
+          WHERE host_id = 'Y'
+           AND dbt_valid_to IS NULL
+           AND dbt_is_deleted = 'False'
+          -> Returns the current active host record, excluding deletion markers.
+
+        - Full host history:
+          SELECT * FROM hosts_snapshot
+          WHERE host_id = 'Y'
+          ORDER BY dbt_valid_from 
+          -> Returns all historical versions of host Y, including changes
+             and deletion markers.
     tests:
       - dbt_utils.expression_is_true:
           name: hosts_snapshot_valid_to_after_from
           description: "Technical Check: Records cannot end before they begin."
           arguments:
             expression: "dbt_valid_to >= dbt_valid_from OR dbt_valid_to IS NULL"
+      - no_overlapping_snapshot_versions:
+          description: >
+            Check for overlaps in timestamp between different versions of a host_id.
+          arguments:
+            business_key: host_id
     columns:
       - name: host_id
         description: >
@@ -189,12 +247,12 @@ snapshots:
               config:
                 severity: error
           - unique:
-              name: hosts_snapshot_unique_current_record
+              name: hosts_snapshot_unique_active_record
               description: >
-                Technical Check: Each host_id can only have exactly one active version at a time.
-                This test checks that there are no duplicates with the same host_id and dbt_valid_to IS NULL.
+                Ensures that there is only one active host record per host_id.
+                A deletion marker is not an active host record, so it should be excluded.
               config:
-                where: "dbt_valid_to IS NULL"
+                where: "dbt_valid_to IS NULL AND dbt_is_deleted = 'FALSE'"
       - name: source_updated_at
         description: >
           Technical Column: The timestamp of the last update to this host in the source system.
@@ -234,7 +292,28 @@ snapshots:
           - not_in_future:
               config:
                 severity: warn
-
+      - name: dbt_is_deleted
+        description: >
+          Indicates whether this snapshot version represents a deletion 
+          from the source system.
+          False: normal host record
+          True: deletion record created by hard_deletes='new_record'
+        # Test purpose:
+        # not_null: Ensures the deletion status is present.
+        # accepted_values: Ensures the deletion status is valid.
+        tests:
+          - not_null:
+              description: >
+                Ensures every snapshot version has an explicit deletion status.
+                A NULL value would make it impossible to reliably distinguish 
+                an active record from a deletion marker.
+          - accepted_values:
+              description: >
+                Ensures the deletion status contains only the expected values.
+                True identifies a deletion marker; False identifies a normal
+                snapshot record.
+              values: ["True", "False"]
+               
   # ---------------------------------------------------------
   # 3. LISTINGS SNAPSHOT
   # ---------------------------------------------------------
@@ -252,18 +331,33 @@ snapshots:
         - Uses strategy='timestamp' against the source_updated_at column to detect changes.
         - When source_updated_at advances, dbt automatically:
         1. Closes the previous version: 
-           dbt_valid_to = the new sourve_updated_at value.
+           dbt_valid_to = the new source_updated_at value.
         2. Opens a new version: 
-          dbt_valid_from = the new aource_updated_at value,
+          dbt_valid_from = the new source_updated_at value,
           dbt_valid_to = NULL (current state).
    
 
         HOW ANALYSTS USE IT:
-        - SELECT all WHERE listing_id = 'X' AND  dbt_valid_to IS NULL
-          →  current state of listing X
-    
-        - SELECT all WHERE listing_id = 'X' ORDER BY dbt_valid_from
-          → full history of listing X, including all changes over time.
+          - Latest snapshot version:
+            SELECT * FROM listings_snapshot
+            WHERE listing_id = 'Z'
+            AND dbt_valid_to IS NULL
+            -> Returns the latest version of listing Z.
+              This may include a deletion marker.
+
+          - Active listing record:
+            SELECT * FROM listings_snapshot
+            WHERE listing_id = 'Z'
+            AND dbt_valid_to IS NULL
+            AND dbt_is_deleted = 'False'
+            -> Returns the current active listing record, excluding deletion markers.
+
+          - Full listings history:
+            SELECT * FROM listings_snapshot
+            WHERE listing_id = 'Z'
+            ORDER BY dbt_valid_from 
+            -> Returns all historical versions of listing Z, including changes
+              and deletion markers.
     tests:
       - dbt_utils.expression_is_true:
           name: listings_snapshot_valid_to_after_from
@@ -271,6 +365,11 @@ snapshots:
             Technical Check: Records cannot end before they begin.
           arguments:
             expression: "dbt_valid_to >= dbt_valid_from OR dbt_valid_to IS NULL"
+      - no_overlapping_snapshot_versions:
+          description: >
+            Check for overlaps in timestamp between different versions of a listing_id.
+          arguments:
+            business_key: listing_id
           
     columns:
       - name: listing_id
@@ -281,13 +380,12 @@ snapshots:
               config:
                 severity: error
           - unique:
-              name: listings_snapshot_unique_current_record
+              name: listings_snapshot_unique_active_record
               description: >
-                Technical Check: Each listing_id can only have exactly one active version at a time.
-                This test checks that there are no duplicates with the same listing_id 
-                and dbt_valid_to IS NULL.
+                Ensures that there is only one active listings record per listing_id.
+                A deletion marker is not an active listings record, so it should be excluded.
               config:
-                where: "dbt_valid_to IS NULL"
+                where: "dbt_valid_to IS NULL AND dbt_is_deleted = 'FALSE'"
       - name: source_updated_at
         description: >
           Technical Column: The timestamp of the last update to this listing in the source system.
@@ -330,5 +428,24 @@ snapshots:
           - not_in_future:
               config:
                 severity: warn
-
-  
+      - name: dbt_is_deleted
+        description: >
+          Indicates whether this snapshot version represents a deletion 
+          from the source system.
+          False: normal listing record
+          True: deletion record created by hard_deletes='new_record'
+        # Test purpose:
+        # not_null: Ensures the deletion status is present.
+        # accepted_values: Ensures the deletion status is valid.
+        tests:
+          - not_null:
+              description: >
+                Ensures every snapshot version has an explicit deletion status.
+                A NULL value would make it impossible to reliably distinguish 
+                an active record from a deletion marker.
+          - accepted_values:
+              description: >
+                Ensures the deletion status contains only the expected values.
+                True identifies a deletion marker; False identifies a normal
+                snapshot record.
+              values: ["True", "False"]

@@ -3,7 +3,8 @@
 --
 -- SCD Type 2 Snapshot:
 -- Tracks historical versions of each host.
--- dbt detects changes when source_updated_at advances.
+-- dbt detects changes when source_updated_at advances. Here we preserve changes to
+-- host details, ratings and host associations.
 -- Each version is recorded with dbt_valid_from to dbt_valid_to timestamps.
 -- A single host_id can therefore have multiple historical records.
 --

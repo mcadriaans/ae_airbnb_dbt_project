@@ -4,7 +4,8 @@
 --
 -- SCD Type 2 Snapshot:
 -- Tracks historical versions of each booking.
--- dbt detects changes when source_updated_at advances.
+-- dbt detects changes when source_updated_at advances. Here we preserve changes to
+-- booking status, dates and financial information.
 -- Each version is recorded with dbt_valid_from to dbt_valid_to timestamps.
 -- A single booking_id can therefore have multiple historical records.
 --

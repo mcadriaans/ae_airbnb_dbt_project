@@ -50,7 +50,7 @@ geo_reference AS (
         -- Keep the most populated match
         ROW_NUMBER() OVER (
             PARTITION BY 
-                INITCAP(TRIM(city_ascii)),
+                INITCAP(TRIM(admin)),
                 INITCAP(TRIM(country))
             ORDER BY COALESCE(population, 0) DESC
         ) AS rn

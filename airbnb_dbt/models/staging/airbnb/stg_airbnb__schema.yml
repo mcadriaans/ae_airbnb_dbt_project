@@ -278,6 +278,13 @@ models:
           and maintain SCD Type 2 history. Validated to occur on or after the original creation
           timestamp and not later than the current date and time.
         data_tests:
+          - not_null:
+              description: >
+                Ensures the source update timestamp is present, as the snapshot layer relies 
+                on this field to identify record changes and maintain accurate SCD Type 2 history. 
+                Missing values may prevent changes from being tracked correctly.
+              config:
+                severity: error
           - not_in_future:
               description: >
                 Ensures the source update timestamp does not fall after the current date and time, as
@@ -302,8 +309,9 @@ models:
       - dbt_utils.expression_is_true:
           name: stg_hosts_since_after_launch 
           description: >
-            Ensures that the host's join date is on or after the  Airbnb platform's launch date.
-            A date before the launch date would indicate invalid source data.
+            Ensures that the host's join date is on or after the Airbnb platform's launch date.
+            A host joining before Airbnb's launch date is suspicious but not a reason to 
+            stop the pipeline.
           arguments:
             expression: "host_since >= '{{ var('airbnb_launch_date') }}'"
           config:
@@ -322,10 +330,11 @@ models:
       - dbt_utils.expression_is_true:
           name: host_name_blank
           description: >
-            Flags host names that are empty strings or consist solely of whitespace, which may 
-            indicate incomplete or invalid source data.
+            Flags host names that are empty strings or contain only spaces.
+            Standard TRIM() removes leading and trailing spaces, but
+            may not remove all whitespace characters, such as tabs and newlines.
           arguments:
-            expression: "host_name !=''"
+            expression: "TRIM(host_name) != ''"
           config:
             severity: warn
 
@@ -335,12 +344,13 @@ models:
           Natural primary key host identifier sourced from the Bronze layer.
           Cast to INTEGER to ensure consistent joins across downstream models.
           This is the natural and primary key for the host. 
-          Bronze already enforces uniquenss and not_null values.
+          Bronze already enforces uniqueness and not_null values.
 
       - name: host_name
         description: >
           Name of host.
-          Standardized via TRIM and INITCAP to ensure consistent formatting for reporting and display.
+          Standardized via TRIM and INITCAP to ensure consistent formatting for reporting 
+          and display.
        
       - name: host_since
         description: >
@@ -406,11 +416,10 @@ models:
               description: >
                 Ensures the source creation timestamp is present, as it is required for the 
                 stg_hosts_update_after_create expression test to reliably validate timestamp ordering.
-                A missing timestamp affects auditability and the cross-column comparison, but staged hosts may
-                still be usable.
+                A missing timestamp affects auditability and the cross-column comparison, but the host
+                record may still be usable.
               config:
                 severity: warn
-
           - not_in_future:
               description: >
                 Ensures the source creation timestamp does not fall after the current date and time,
@@ -426,6 +435,13 @@ models:
           and maintain SCD Type 2 history. Validated to occur on or after the original creation
           timestamp and not later than the current date and time.
         data_tests:
+          - not_null:
+              description: >
+                Ensures the source update timestamp is present, as the snapshot layer relies 
+                on this field to identify record changes and maintain accurate SCD Type 2 history. 
+                Missing values may prevent changes from being tracked correctly.
+              config:
+                severity: error
           - not_in_future:
               description: >
                 Ensures the source update timestamp does not fall after the current date and time, as
@@ -440,9 +456,9 @@ models:
     description: >
       STAGING: Standardizes raw listing data from the Bronze layer.
       Trims and formats property types and location fields, normalizes country names,
-      converts data types for listing attributes and metrics, and retains 
-      source timestamps for auditability and snapshot processing.
-      Prepares consistent listing records for downstream Silver transformations and snapshot processing.
+      converts data types for listing attributes and metrics.
+      Retains source timestamps for auditability and downstream historical change tracking  and
+      prepares consistent listing records for downstream silver transformations.
 
     # CROSS-COLUMN tests
     data_tests:
@@ -460,19 +476,25 @@ models:
       - dbt_utils.expression_is_true:
           name: city_blank_check
           description: >
-            Flags city values that are empty strings or consist solely of whitespace, which may indicate
-            incomplete or invalid source data.
+            Flags city values that are empty strings or contain only spaces. 
+            Standard TRIM() removes leading and trailing spaces, but may not remove
+            all whitespace characters, such as tabs and newlines.
+            These values may indicate incomplete location data and affect geographical 
+            reporting and analysis.
           arguments:
-            expression: "city!=''"
+            expression: "TRIM(city) != ''"
           config:
             severity: warn
       - dbt_utils.expression_is_true:
           name: country_blank_check
           description: >
-            Flags country values that are empty strings or consist solely of whitespace, which may indicate
-            incomplete or invalid source data.
+            Flags country values that are empty or contain only spaces.
+            Standard TRIM() removes leading and trailing spaces, but may not remove
+            all whitespace characters, such as tabs and newlines.
+            These values may indicate incomplete location data and affect geographical
+            grouping, comparisons and reporting.
           arguments:
-            expression: "country !=''"
+            expression: "TRIM(country) != ''"
           config:
             severity: warn
 
@@ -584,12 +606,21 @@ models:
                 inclusive: true
               config:
                 severity: warn
+
       - name: source_created_at
         description: >
           Original record creation timestamp from the source system.
           Standardized to TIMESTAMP_LTZ and retained for auditability, lineage tracking and
           comparison with the source update timestamp.
         data_tests:
+          - not_null:
+              description: >
+                Ensures the source creation timestamp is present, as it is required for the 
+                stg_listings_update_after_create expression test to reliably validate timestamp ordering.
+                A missing timestamp affects auditability and the cross-column comparison, 
+                but the listing may still be usable.
+              config:
+                severity: warn
           - not_in_future:
               description: >
                 Ensures the source creation timestamp does not fall after the current date and time,
@@ -605,9 +636,17 @@ models:
           and maintain SCD Type 2 history. Validated to occur on or after the original creation
           timestamp and not later than the current date and time.
         data_tests:
-            - not_in_future:
-                description: >
-                  Ensures the source update timestamp does not fall after the current date and time, as
-                  this would indicate potentially invalid source data.
-                config:
-                  severity: error
+          - not_null:
+              description: >
+                Ensures the source update timestamp is present, as the snapshot layer relies 
+                on this field to identify record changes and maintain accurate SCD Type 2 history. 
+                Missing values may prevent changes from being tracked correctly.
+              config:
+                severity: error
+          - not_in_future:
+              description: >
+                Ensures the source update timestamp does not fall after the current date and time, as
+                this would indicate potentially invalid source data.
+              config:
+                severity: error
+  

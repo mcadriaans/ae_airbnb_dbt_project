@@ -4,7 +4,7 @@
 # BRONZE LAYER: Raw Airbnb data
 # ======================================================================================
 
-#-- Source definition file for the raw Airbnb data in the DEV_BRONZE schema. 
+#-- Source definition file for the raw Airbnb data in the BRONZE schema. 
 #-- Defines the physical source tables, their columns and associated data quality tests.
 #--
 #-- Purpose: Is the raw record identifiable and sufficiently intact to enter the pipeline?
@@ -30,7 +30,7 @@ sources:
       Validation focuses on the raw data's physical structure, uniqueness,
       completeness, and referential integrity.
     database: AIRBNB
-    schema: DEV_BRONZE
+    schema: BRONZE
     tables:
       - name: bronze_bookings
         identifier: BRONZE_BOOKINGS

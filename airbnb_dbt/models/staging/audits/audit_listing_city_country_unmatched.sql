@@ -1,7 +1,10 @@
--- Identifies distinct listing city-country combinations
--- that cannot be matched to the country_cities reference seed.
--- Unmatched combinations are flagged for investigation,
--- not treated as invalid source data.
+-- models/staging/audits/audit_listing_city_country_unmatched.sql
+
+-- Grain: One row per unique City and Country combination.
+
+-- Identifies distinct listing city-country combinations that cannot be matched to the
+-- country_cities seed which we use as a reference table.
+-- Unmatched combinations are flagged for investigation and are not automatically classified as invalid
 
 WITH listing_locations AS (
     SELECT DISTINCT

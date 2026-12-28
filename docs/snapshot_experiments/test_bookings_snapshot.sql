@@ -1,3 +1,5 @@
+--docs/snapshot_experiments/test_bookings_snapshot.sql
+
 {% snapshot test_bookings_snapshot %}
 
     {{

@@ -70,6 +70,7 @@ city_reference AS (
         AND country IS NOT NULL
     GROUP BY 1, 2
 ),
+
 final AS (
     SELECT 
         s.* EXCLUDE (city),

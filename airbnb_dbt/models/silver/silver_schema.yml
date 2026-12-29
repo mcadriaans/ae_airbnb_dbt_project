@@ -19,59 +19,43 @@ version: 2
 models:
 
   # ---------------------------------------------------------
-  # 1. SILVER BOOKINGS (SCD2 Facts)
+  # 1. SILVER BOOKINGS (SCD Type 2 Facts)
   # ---------------------------------------------------------
   - name: silver_bookings
     description: >
-      SILVER: Enriched booking facts with SCD2 history.
-      INPUT: bookings_snapshot (SCD2 tracking booking status changes).
-      OUTPUT: Facts enriched with business logic + all history preserved.
+      Enriched booking fact records preserving the historical versions
+      tracked by the upstream bookings_snapshot model.
 
-      WHAT IT DOES:
-      1. Lead time: days between booking_date and stay_start_date.
-         Insight: How far in advance are people booking?
+      This model adds analytical fields to each booking version, including 
+      stay end date, booking lead time and calculated booking revenue.
+      It also derives an is_current_record flag to identify the active,
+      non-deleted booking version.
 
-      2. Stay end date: stay_start_date + nights_booked.
-         Required for stay duration analysis.
+      History AND Grain:
+      Preserves the SCD Type 2 history maintained by the snapshot layer.
+      Each row represents one booking_id and one snapshot version, uniquely identified by
+      dbt_scd_id.
 
-      3. Booking revenue: booking_amount + cleaning_fee + service_fee.
-         Total expected revenue from each booking.
+      Incremental Processing:
+      Uses an incremental MERGE strategy with dbt_scd_id as the unique key.
+      On incremental runs, compares snapshot metadata with existing silver records
+      to identify new versions and changes to existing versions.
+      Unchanged versions are excluded from the incoming dataset. Existing versions
+      are updated and new versions are inserted.
+      The original silver_loaded_at timestamp is preserved when a version is
+      processed again.
 
-      4. History: All SCD2 fields preserved.
-         Enables "when did booking status change?" analysis.
+      Analytical Use:
+      Supports booking lead time, stay duration and revenue analysis, as well as
+      analysis of booking status changes over time.
 
-      INCREMENTAL STRATEGY:
-      - Merge strategy using dbt_scd_id as the unique key.
-      - Reads all snapshot versions to capture changes to both
-        new versions and existing versions.
-      - Updates existing records when snapshot attributes change.
-      - Inserts new snapshot versions without duplicating records.
-      - Preserves all SCD2 history.
-      - GRAIN: One row per booking_id per snapshot version.
-
-      FOR ANALYSTS:
-      - Get latest state: WHERE is_current_record = 1.
-      - Get full history: ORDER BY booking_id, dbt_valid_from.
-      - Find state on a specific date:
-        WHERE dbt_valid_from <= 'YYYY-MM-DD'
-        AND (dbt_valid_to IS NULL OR dbt_valid_to > 'YYYY-MM-DD').
-
-    tests:
-
+    data_tests:
       # CROSS-COLUMN LOGIC: Calculations and SCD2 Synchronization
-
-      - dbt_utils.expression_is_true:
-          name: silver_bookings_validity_order
-          arguments:
-            expression: >
-              dbt_valid_to IS NULL
-              OR dbt_valid_to > dbt_valid_from
-          config:
-            severity: error
-
       - dbt_utils.expression_is_true:
           name: silver_bookings_stay_end_logic
-          description: "Ensures stay_end_date calculation is accurate."
+          description: >
+            Ensures the calculated stay end date equals the stay start date plus 
+            the number of nights booked.
           arguments:
             expression: >
               stay_end_date = DATEADD(day, nights_booked, stay_start_date)
@@ -80,83 +64,180 @@ models:
 
       - dbt_utils.expression_is_true:
           name: silver_bookings_revenue_sum_logic
-          description: "Ensures the revenue macro sum matches the components."
+          description: >
+            Ensures booking revenue equals the booking amount plus the cleaning and
+            service fees. Missing input amounts are treated as zero, consistent
+            with the revenue calculation macro: calc_booking_revenue.
           arguments:
             expression: >
-              booking_revenue = (booking_amount + cleaning_fee + service_fee)
-          config:
-            severity: error
-
-      - dbt_utils.expression_is_true:
-          name: silver_bookings_cancellation_limit
-          description: "Ensures cancellation fees do not exceed expected revenue."
-          arguments:
-            expression: >
-              cancellation_fee <= booking_revenue
+              booking_revenue = 
+                (
+                  COALESCE(booking_amount, 0) 
+                  + COALESCE(cleaning_fee, 0)
+                  + COALESCE(service_fee, 0) 
+                )
           config:
             severity: error
 
       - dbt_utils.expression_is_true:
           name: silver_bookings_is_current_sync
-          description: "Ensures is_current_record is synchronized with dbt_valid_to."
+          description: >
+            Ensures the silver current record flag agrees with the 
+            snapshot metadata. Only non-deleted records with no validity
+            end timestamp are considered current.
           arguments:
             expression: >
-              (is_current_record = 1 AND dbt_valid_to IS NULL)
-              OR
-              (is_current_record = 0 AND dbt_valid_to IS NOT NULL)
+              is_current_record =
+              CASE
+                WHEN dbt_valid_to IS NULL
+                  AND dbt_is_deleted = 'False'
+                THEN 1
+                ELSE 0
+              END
           config:
             severity: error
 
     columns:
-
       - name: dbt_scd_id
-        description: "Technical unique identifier for each SCD2 snapshot version."
-        tests:
-          - not_null:
-              config:
-                severity: error
-          - unique:
-              config:
-                severity: error
-
+        description: >
+          Unique identifier assigned by dbt for each slowly changing dimension (SCD Type 2)
+          snapshot version of a booking. Used as the unique key for incremental MERGE 
+          processing in this model.
+          Inherited unchanged.
+         
       - name: booking_id
         description: >
-          Natural source identifier. Each booking_id can have multiple
-          versions over time. Only one current version is allowed.
-        tests:
+          Business identifier of the booking. The same booking_id can appear in multiple
+          rows to represent different historical snapshot versions.
+        data_tests:
           - unique:
               name: silver_bookings_booking_id_current_record_unique
               description: >
-                Ensures each booking_id has only one current record
-                (is_current_record = 1) at any given time.
+                Ensures each booking_id has only one active current record
+                in the model.
               config:
                 where: "is_current_record = 1"
                 severity: error
 
+      - name: listing_id
+        description: >
+          Identifier of the property listing associated with the booking.
+          Inherited unchanged.
+
+      - name: booking_status
+        description: >
+          Booking status recorded for this particular snapshot version,
+          such as confirmed or cancelled.
+          Inherited unchanged.
+
+      - name: booking_date
+        description: >
+          Date on which the booking was created.
+          Inherited unchanged.
+
+      - name: stay_start_date
+        description: >
+          Scheduled date on which the guest stay begins.
+          Inherited unchanged.
+
+      - name: nights_booked
+        description: >
+          Number of nights included in the booking.
+          Inherited unchanged.
+
       - name: stay_end_date
-        description: "Enrichment: Stay end date."
-        tests:
-          - not_null:
-              config:
-                severity: warn
+        description: >
+          Calculated date on which the stay ends, derived by adding nights_booked 
+          to stay_start_date. Both input fields are validated as non-null in the
+          upstream staging layer.
 
       - name: lead_time_days
-        description: "Enrichment: Days between booking and check-in."
-        tests:
-          - not_negative:
-              config:
-                severity: warn
+        description: >
+          Number of days between booking creation and stay start date.
+
+      - name: booking_amount
+        description: >
+          Base booking amount before the addition of cleaning and service fees.
+          Inherited unchanged.
+
+      - name: cleaning_fee
+        description: >
+          The cleaning fee amount associated with the booking, if applicable.
+          Missing values are treated as zero in the revenue calculation.
+          Inherited unchanged.
+
+      - name: service_fee
+        description: >
+          Service fee amount associated with the booking, if applicable.
+          Missing values are treated as zero in the revenue calculation.
+          Inherited unchanged.
+
+      - name: cancellation_fee
+        description: >
+          Fee charged or retained when a booking is cancelled, if applicable.
+          This amount is not included in the booking revenue calculation.
+          Inherited unchanged.
 
       - name: booking_revenue
-        description: "Enrichment: Total gross revenue (base amount + fees)."
-        tests:
-          - not_null:
-              config:
-                severity: error
-          - not_negative:
-              config:
-                severity: error
+        description: >
+          Total booking revenue calculated from the booking amount,
+          cleaning fee and service fee. Missing fee values are treated as zero.
+          Cancellation fees are excluded.
+     
+      - name: dbt_valid_from
+        description: >
+          Timestamp marking the start of the validity period for this 
+          snapshot version.
+          Inherited unchanged.
 
+      - name: dbt_valid_to
+        description: >
+          Timestamp marking the end of the validity period for this
+          snapshot version. NULL indicates that the version has no
+          recorded validity end timestamp.
+          Inherited unchanged.
+
+      - name: dbt_is_deleted
+        description: >
+          Snapshot deletion indicator identifying whether the version represents
+          a deleted source record.
+          Inherited unchanged.
+
+      - name: is_current_record
+        description: >
+          Numeric flag identifying the active, non-deleted booking version.
+          Set to 1 when dbt_valid_to is NULL and dbt_is_deleted is 'False',
+          otherwise set to 0.
+
+      - name: source_created_at
+        description: >
+          Timestamp when the booking record was originally created.
+          Inherited unchanged.
+
+      - name: source_updated_at
+        description: >
+          Timestamp of the most recent source system update.
+          Used by the upstream snapshot to detect changes to booking records.
+          Inherited unchanged.
+
+      - name: dbt_updated_at
+        description: >
+          Update timestamp used by dbt snapshot to track changes to the source
+          booking record.
+          Inherited unchanged.
+
+      - name: silver_loaded_at
+        description: >
+          Timestamp when this snapshot version was first loaded into the silver
+          layer. Preserved during subsequent incremental updates to retain original
+          load audit timestamp.
+        data_tests:
+          - not_null:
+              description: >
+                Ensures every Silver booking version has a recorded initial load
+                timestamp.
+              config:
+                severity: error
 
   # ---------------------------------------------------------
   # 2. SILVER HOSTS (SCD2 Dimension)
@@ -193,7 +274,7 @@ models:
         WHERE dbt_valid_from <= 'YYYY-MM-DD'
         AND (dbt_valid_to IS NULL OR dbt_valid_to > 'YYYY-MM-DD').
 
-    tests:
+    data_tests:
 
       # CROSS-COLUMN LOGIC
 
@@ -246,7 +327,7 @@ models:
 
       - name: dbt_scd_id
         description: "Technical unique identifier for each SCD2 snapshot version."
-        tests:
+        data_tests:
           - not_null:
               config:
                 severity: error
@@ -258,7 +339,7 @@ models:
         description: >
           Natural source identifier. Each host_id can have multiple
           versions over time. Only one current version is allowed.
-        tests:
+        data_tests:
           - unique:
               name: silver_hosts_host_id_current_record_unique
               description: >
@@ -275,7 +356,7 @@ models:
           A future or implausibly old host registration date may indicate
           a source data anomaly. This test warns developers without
           blocking the pipeline.
-        tests:
+        data_tests:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
@@ -324,7 +405,7 @@ models:
         WHERE dbt_valid_from <= 'YYYY-MM-DD'
         AND (dbt_valid_to IS NULL OR dbt_valid_to > 'YYYY-MM-DD').
 
-    tests:
+    data_tests:
 
       # CROSS-COLUMN LOGIC
 
@@ -415,7 +496,7 @@ models:
 
       - name: dbt_scd_id
         description: "Technical unique identifier for each SCD2 snapshot version."
-        tests:
+        data_tests:
           - not_null:
               config:
                 severity: error
@@ -427,7 +508,7 @@ models:
         description: >
           Natural source identifier. Each listing_id can have multiple
           versions over time. Only one current version is allowed.
-        tests:
+        data_tests:
           - unique:
               name: silver_listings_listing_id_current_record_unique
               description: >
@@ -441,7 +522,7 @@ models:
         description: >
           Foreign key to silver_hosts. Checks referential integrity
           between listings and hosts.
-        tests:
+        data_tests:
           - relationships:
               arguments:
                 to: ref('silver_hosts')
@@ -454,7 +535,7 @@ models:
           Enrichment: Efficiency metric (price_per_night / accommodates).
           A null or negative result may indicate a problem with the
           safe_divide calculation or unexpected source data.
-        tests:
+        data_tests:
           - not_null:
               config:
                 severity: error

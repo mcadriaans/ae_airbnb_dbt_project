@@ -113,15 +113,15 @@ sources:
           - name: cleaning_fee
             description: > 
               Amount charged for cleaning services.
-              A missing value value indicates that no cleaning fee was assigned.
+              A missing value indicates that no cleaning fee was assigned.
           - name: service_fee
             description: >
               Amount charged as a service fee for the booking.
-              A missing value value indicates no service fee was assigned.
+              A missing value indicates no service fee was assigned.
           - name: cancellation_fee
             description: >
               Amount charged or withheld if the booking is cancelled.
-              A missing value value indicates that no cancellation fee was assigned.
+              A missing value indicates that no cancellation fee was assigned.
           - name: booking_status
             description: >
               Booking state or outcome for the reservation.

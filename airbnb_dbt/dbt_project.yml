@@ -25,7 +25,7 @@ snapshots:
   airbnb_dbt:
     +schema: snapshots
     +strategy: timestamp
-    +updated_at: updated_at
+    +updated_at: source_updated_at
 
     
 models:
@@ -36,25 +36,30 @@ models:
     silver:
       +schema: silver
       +materialized: incremental
+
       silver_bookings:
         +meta:
           scd_type: 2  
           grain: "booking_id + dbt_scd_id (one row per booking version)"
           description: "SCD2 Silver model capturing booking history with surrogate keys for each version."
+
       silver_hosts:
         +meta:
           scd_type: 2
           grain: "host_id + dbt_scd_id (one row per host version)"
           description: "SCD2 Silver model capturing host history with surrogate keys for each version."
+
       silver_listings:
         +meta:
           scd_type: 2
           grain: "listing_id + dbt_scd_id (one row per listing version)"
           description: "SCD2 Silver model capturing listing history with surrogate keys for each version."
+
     gold:
       core:
         +schema: core
         +materialized: table
+        
       marts:
         +schema: marts
         +materialized: view

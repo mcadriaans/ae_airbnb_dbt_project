@@ -14,9 +14,9 @@ The worksheets support the development and testing of the Airbnb dbt analytics e
 
 ```sql
 CREATE DATABASE IF NOT EXISTS AIRBNB;
-CREATE SCHEMA IF NOT EXISTS AIRBNB.DEV_BRONZE;
+CREATE SCHEMA IF NOT EXISTS AIRBNB.BRONZE;
 USE DATABASE AIRBNB;
-USE SCHEMA AIRBNB.DEV_BRONZE;
+USE SCHEMA AIRBNB.BRONZE;
 
 --SHOW WAREHOUSES;
 
@@ -25,7 +25,7 @@ USE WAREHOUSE COMPUTE_WH;
 
 **Main operations:**
 - Create the `AIRBNB` database.
-- Create the `DEV_BRONZE` schema.
+- Create the `BRONZE` schema.
 - Select the database and schema.
 - Select the `COMPUTE_WH` warehouse.
 
@@ -34,10 +34,10 @@ USE WAREHOUSE COMPUTE_WH;
 | Object | Name |
 |---|---|
 | Database | `AIRBNB` |
-| Bronze schema | `DEV_BRONZE` |
+| Bronze schema | `BRONZE` |
 | Warehouse | `COMPUTE_WH` |
 
-**Note:** The `DEV_BRONZE` schema contains the original source tables loaded from AWS S3. It is retained as the project's Bronze source layer.
+**Note:** The `BRONZE` schema contains the original source tables loaded from AWS S3. It is retained as the project's Bronze source layer.
 
 ---
 
@@ -51,7 +51,7 @@ USE WAREHOUSE COMPUTE_WH;
 ------------------------------------------------------------------------------
 
 USE DATABASE AIRBNB;
-USE SCHEMA AIRBNB.DEV_BRONZE;
+USE SCHEMA AIRBNB.BRONZE;
 
 -- DDL For My Tables
 CREATE OR REPLACE TABLE BRONZE_HOSTS (
@@ -99,7 +99,7 @@ CREATE OR REPLACE TABLE BRONZE_BOOKINGS (
     PRIMARY KEY (booking_id)
 );
 
---SHOW TABLES IN SCHEMA AIRBNB.DEV_BRONZE;
+--SHOW TABLES IN SCHEMA AIRBNB.BRONZE;
 ```
 **Tables created:**
 - `BRONZE_HOSTS`
@@ -118,10 +118,10 @@ The Bronze layer preserves the original source data before it is transformed by 
 -- Snowflake: resources.sql
 
 USE DATABASE AIRBNB;
-USE SCHEMA AIRBNB.DEV_BRONZE;
+USE SCHEMA AIRBNB.BRONZE;
 
 -- Drop stage (cleanup)
-DROP STAGE IF EXISTS DEV_BRONZE.SNOWSTAGE;
+DROP STAGE IF EXISTS BRONZE.SNOWSTAGE;
 
 -- Create storage integration
 CREATE OR REPLACE STORAGE INTEGRATION s3_integration
@@ -141,41 +141,41 @@ DESC STORAGE INTEGRATION s3_integration;
 -- Configure AWS (outside Snowflake) : Update your IAM Role trust policy with those values.
 
 -- Create file format
-CREATE OR REPLACE FILE FORMAT DEV_BRONZE.CSV_FORMAT
+CREATE OR REPLACE FILE FORMAT BRONZE.CSV_FORMAT
   TYPE = 'CSV'
   FIELD_OPTIONALLY_ENCLOSED_BY = '"'
   SKIP_HEADER = 1;
 
 -- Create stage
-CREATE OR REPLACE STAGE DEV_BRONZE.SNOWSTAGE
+CREATE OR REPLACE STAGE BRONZE.SNOWSTAGE
   URL = 's3://snowflake-bucket-adr/source/'
   STORAGE_INTEGRATION = s3_integration
   FILE_FORMAT = (FORMAT_NAME = 'CSV_FORMAT');
 
 -- Verify stage
-DESCRIBE STAGE DEV_BRONZE.SNOWSTAGE;
+DESCRIBE STAGE BRONZE.SNOWSTAGE;
 
 -- Test access (recommended)
-LIST @DEV_BRONZE.SNOWSTAGE;
+LIST @BRONZE.SNOWSTAGE;
 
 -- Load bookings
-COPY INTO DEV_BRONZE.BRONZE_BOOKINGS
-FROM @DEV_BRONZE.SNOWSTAGE
+COPY INTO BRONZE.BRONZE_BOOKINGS
+FROM @BRONZE.SNOWSTAGE
 FILE_FORMAT = (FORMAT_NAME = 'CSV_FORMAT')
 PATTERN = '.*bookings.*\\.csv'
 ON_ERROR = 'CONTINUE';
 
 -- Load hosts
-COPY INTO DEV_BRONZE.BRONZE_HOSTS
-FROM @DEV_BRONZE.SNOWSTAGE
+COPY INTO BRONZE.BRONZE_HOSTS
+FROM @BRONZE.SNOWSTAGE
 FILE_FORMAT = (FORMAT_NAME = 'CSV_FORMAT')
 PATTERN = '.*hosts.*\\.csv'
 ON_ERROR = 'CONTINUE';
 
 
 -- Load listings
-COPY INTO DEV_BRONZE.BRONZE_LISTINGS
-FROM @DEV_BRONZE.SNOWSTAGE
+COPY INTO BRONZE.BRONZE_LISTINGS
+FROM @BRONZE.SNOWSTAGE
 FILE_FORMAT = (FORMAT_NAME = 'CSV_FORMAT')
 PATTERN = '.*listings.*\\.csv'
 ON_ERROR = 'CONTINUE';

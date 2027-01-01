@@ -1,11 +1,10 @@
 # Airbnb Revenue Integrity & Cancellation Analytics
 
-`<img align="left" width="68" height="80" src="https://github.com/user-attachments/assets/dd0be3c7-0781-4502-9198-8e2527d50a48"/>`{=html}
-`<br clear="left"/>`{=html}
+![Airbnb Project Logo](https://github.com/user-attachments/assets/dd0be3c7-0781-4502-9198-8e2527d50a48)
 
-`<img width="761" height="202" alt="Project overview" src="https://github.com/user-attachments/assets/d4a0a8a9-e0a6-4dd5-b9c7-4e04be7f14d3" />`{=html}
+![Project Overview](https://github.com/user-attachments/assets/d4a0a8a9-e0a6-4dd5-b9c7-4e04be7f14d3)
 
-`<img width="761" height="435" alt="Project dashboard preview" src="https://github.com/user-attachments/assets/be8b4b13-0ef1-42c9-8165-42a01043b8f0" />`{=html}
+![Airbnb Dashboard](assets/airbnb_dashboard.png)
 
 ## Overview
 

@@ -33,11 +33,6 @@ ingestion, layered transformations, data-quality testing, historical
 tracking with Slowly Changing Dimensions (SCD Type 2), dimensional
 modelling, reusable SQL macros and business-focused reporting.
 
-**Data pipeline:**
-
-`Source CSV files` → `Amazon S3` → `Snowflake Bronze` → `dbt Staging` →
-`dbt Snapshots` → `dbt Silver` → `dbt Gold Core` → `dbt Gold Marts` →
-`Tableau`
 
 ## Business Objective
 

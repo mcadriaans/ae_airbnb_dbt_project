@@ -1,10 +1,24 @@
 # Airbnb Revenue Integrity & Cancellation Analytics
 
-![Airbnb Project Logo](https://github.com/user-attachments/assets/dd0be3c7-0781-4502-9198-8e2527d50a48)
+An end-to-end analytics engineering project exploring booking
+integrity, cancellation behaviour, revenue loss and recovery
+opportunities using Snowflake, dbt and Tableau.
 
-![Project Overview](https://github.com/user-attachments/assets/d4a0a8a9-e0a6-4dd5-b9c7-4e04be7f14d3)
+## Project Overview
 
-![Airbnb Dashboard](assets/airbnb_dashboard.png)
+The project transforms raw Airbnb booking data into tested,
+analytics-ready models, providing a foundation for analysing
+booking performance and cancellation-related revenue impact.
+
+![Project Architecture and Technology Overview](https://github.com/user-attachments/assets/d4a0a8a9-e0a6-4dd5-b9c7-4e04be7f14d3)
+
+## Dashboard Preview
+
+The Tableau dashboard brings the analytical outputs together,
+highlighting cancellation trends, potential revenue loss and
+cancellation fee recovery.
+
+![Airbnb Revenue and Cancellation Dashboard](assets/airbnb_dashboard.png)
 
 ## Overview
 

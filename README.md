@@ -173,22 +173,11 @@ business enrichments performed in Silver.
 ### Silver --- Enriched, historically versioned models
 
 The Silver layer contains three incremental models:
-
-  -----------------------------------------------------------------------
-  Model                               Purpose
-  ----------------------------------- -----------------------------------
-  `silver_bookings`                   Preserves booking versions and adds
-                                      calculations such as stay end date,
-                                      lead time and booking revenue.
-
-  `silver_hosts`                      Preserves host versions and adds
-                                      host tenure and rating categories.
-
-  `silver_listings`                   Preserves listing versions and adds
-                                      listing size, capacity,
-                                      price-per-guest and price-tier
-                                      classifications.
-  -----------------------------------------------------------------------
+| Model | Purpose |
+|---|---|
+| `silver_bookings`   | Preserves booking versions and adds calculations such as stay end date, lead time and booking revenue.|
+| `silver_hosts`   |  Preserves host versions and adds host tenure and rating categories. |
+| `silver_listings`  | Preserves listing versions and adds listing size, capacity, price-per-guest and price-tier classifications. |
 
 All three Silver models preserve SCD2 history. They use `dbt_scd_id` as
 the incremental merge key so that separate historical versions of the

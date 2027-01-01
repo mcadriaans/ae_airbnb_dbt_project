@@ -243,40 +243,14 @@ business definitions consistent across models.
 
 ## Macro Library
 
-  ---------------------------------------------------------------------------
-  Macro                       Parameters              Purpose
-  --------------------------- ----------------------- -----------------------
-  `calc_booking_revenue`      `booking_amount`,       Calculates booking
-                              `cleaning_fee`,         revenue; missing fee
-                              `service_fee`           values are treated as
-                                                      zero.
-
-  `calc_actual_revenue`       `booking_status`,       Uses the cancellation
-                              `booking_total`,        fee for cancelled
-                              `cancellation_fee`      bookings and booking
-                                                      total otherwise.
-
-  `calc_gross_revenue_loss`   `booking_status`,       Calculates the full
-                              `booking_revenue`       booking revenue lost
-                                                      when a booking is
-                                                      cancelled.
-
-  `calc_net_revenue_loss`     `booking_status`,       Calculates revenue loss
-                              `booking_revenue`,      after cancellation-fee
-                              `cancellation_fee`      recovery.
-
-  `safe_divide`               `numerator`,            Handles division where
-                              `denominator`,          the denominator may be
-                              `decimals`,             zero or `NULL`.
-                              `default_value`         
-
-  `generate_schema_name`      `custom_schema_name`,   Places dbt resources
-                              `node`                  directly in their
-                                                      configured custom
-                                                      schemas, using the
-                                                      target schema as a
-                                                      fallback.
-  ---------------------------------------------------------------------------
+| Macro | Parameters | Purpose |
+|---|---|---|
+| `calc_booking_revenue`| `booking_amount`, `cleaning_fee`, `service_fee` | Calculates booking revenue; missing fee values are treated as zero. |
+| `calc_actual_revenue` | `booking_status`, `booking_total`,  `cancellation_fee` | Uses the cancellation fee for cancelled bookings and booking total otherwise. |
+| `calc_gross_revenue_loss` | `booking_status`, `booking_revenue` | Calculates the full booking revenue lost when a booking is cancelled. |                             
+| `calc_net_revenue_loss` | `booking_status`, `booking_revenue`, `cancellation_fee` | Calculates revenue loss after cancellation-fee recovery. |
+| `safe_divide` | `numerator`, `denominator`, `decimals`,  `default_value` | Handles division where the denominator may be zero or `NULL`.|
+| `generate_schema_name` | `custom_schema_name`, `node` | Places dbt resources directly in their configured custom schemas, using the target schema as a fallback. |     
 
 ## Testing Strategy
 

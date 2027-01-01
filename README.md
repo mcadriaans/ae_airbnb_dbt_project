@@ -287,12 +287,11 @@ unchanged fields in every downstream model.
 
 The project includes custom generic tests:
 
--   `not_in_future` --- checks that a date or timestamp does not exceed
-    the current time, subject to a small buffer.
--   `not_negative` --- checks that a numeric field does not contain
-    negative values.
--   `no_overlapping_snapshot_versions` --- checks that historical
-    versions for an entity do not have overlapping validity periods.
+| Test | Purpose |
+|---|---|
+| `not_in_future` | checks that a date or timestamp does not exceed the current time, subject to a small buffer. |
+| `not_negative` | checks that a numeric field does not contain negative values. |
+| `no_overlapping_snapshot_versions` | checks that historical versions for an entity do not have overlapping validity periods. |
 
 The project also uses `dbt_utils.expression_is_true` for cross-column
 and business-logic checks, including calculation and category

@@ -19,7 +19,7 @@ DESC STORAGE INTEGRATION s3_integration;
 -- Configure AWS (outside Snowflake) : Update your IAM Role trust policy with those values.
 
 -- Create file format
-CREATE OR REPLACE FILE FORMAT DEV_BRONZE.CSV_FORMAT
+CREATE OR REPLACE FILE FORMAT BRONZE.CSV_FORMAT
   TYPE = 'CSV'
   FIELD_OPTIONALLY_ENCLOSED_BY = '"'
   SKIP_HEADER = 1;

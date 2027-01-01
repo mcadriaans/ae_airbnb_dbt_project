@@ -96,6 +96,16 @@ models:
               END
           config:
             severity: error
+      - dbt_utils.expression_is_true:
+          name: silver_bookings_lead_time_logic
+          description: >
+            Ensures the calculated lead time equals the number of days between
+            the booking creation date and the stay start date.
+          arguments:
+            expression: >
+              lead_time_days = DATEDIFF(day, booking_date, stay_start_date)
+          config:
+            severity: error
 
     columns:
       - name: dbt_scd_id

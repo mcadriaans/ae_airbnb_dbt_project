@@ -19,7 +19,7 @@ The Tableau dashboard brings the analytical outputs together,
 highlighting cancellation trends, potential revenue loss and
 cancellation fee recovery.
 
-![Airbnb Revenue and Cancellation Dashboard](assets/airbnb_dashboard.png)
+![Airbnb Revenue and Cancellation Dashboard](assets/dashboard.png)
 
 ## Overview
 
@@ -86,41 +86,12 @@ performance.
 
 ## Technology Stack
 
-  -----------------------------------------------------------------------
-  Area                    Technology              Purpose
-  ----------------------- ----------------------- -----------------------
-  Cloud storage           Amazon S3               Stores source CSV files
+![Airbnb Project Technology Stack](assets/technology_stack.png)
 
-  Data warehouse          Snowflake               Stores raw data and
-                                                  transformed warehouse
-                                                  layers
-
-  Transformation          dbt Core                Builds, documents and
-                                                  tests data models
-
-  Adapter                 dbt-snowflake           Connects dbt to
-                                                  Snowflake
-
-  SQL packages            dbt-utils, dbt-date     Reusable SQL and date
-                                                  utilities
-
-  Programming             SQL, Jinja              Transformations, macros
-                                                  and configuration
-
-  Visualisation           Tableau Public          Interactive
-                                                  cancellation and
-                                                  revenue reporting
-
-  Version control         Git, GitHub             Source control and
-                                                  project documentation
-
-  Environment             Python 3.12+            Runs dbt and project
-                                                  dependencies
-  -----------------------------------------------------------------------
 
 ## Data Architecture
 
-``` text
+``` 
 Source CSV files
       |
       v

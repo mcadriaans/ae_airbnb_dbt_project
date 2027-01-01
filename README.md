@@ -258,30 +258,13 @@ Testing is organised by layer. The aim is to validate each
 transformation where it is introduced, rather than repeatedly testing
 unchanged fields in every downstream model.
 
-  -----------------------------------------------------------------------
-  Layer                               Testing focus
-  ----------------------------------- -----------------------------------
-  Bronze                              Raw structural integrity, required
-                                      identifiers, uniqueness and
-                                      relationships.
-
-  Staging                             Standardised values, accepted
-                                      ranges, valid dates and
-                                      source-level business rules.
-
-  Snapshots                           Historical version integrity,
-                                      validity periods, deletion metadata
-                                      and overlapping versions.
-
-  Silver                              Derived calculations,
-                                      categorisation logic,
-                                      current-record indicators, model
-                                      grain and audit fields.
-
-  Gold Core and Marts                 Dimensional relationships, model
-                                      grain, key integrity and analytical
-                                      output requirements.
-  -----------------------------------------------------------------------
+| Layer | Testing Focus |
+|---|---|
+| Bronze | Raw structural integrity, required identifiers, uniqueness and relationships. |
+|  Staging  | Standardised values, accepted ranges, valid dates and source-level business rules. |
+|  Snapshots  | Historical version integrity, validity periods, deletion metadata and overlapping versions. |
+|  Silver | Derived calculations, categorisation logic, current-record indicators, model grain and audit fields. |                          
+|  Gold Core and Marts |  Dimensional relationships, model grain, key integrity and analytical output requirements. |
 
 ### Custom tests
 

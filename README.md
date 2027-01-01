@@ -204,32 +204,13 @@ treated as current.
 
 ### Gold Core --- Dimensional models
 
-Gold Core organises enriched data into reusable fact and dimension
-models.
-
-  -----------------------------------------------------------------------
-  Model                               Purpose
-  ----------------------------------- -----------------------------------
-  `fact_bookings`                     Booking-level fact model, with one
-                                      row per booking version and
-                                      associated financial measures.
-
-  `fact_booking_status_history`       Historical booking status
-                                      transitions and version lifecycle
-                                      information.
-
-  `dim_hosts`                         Current host dimension, with host
-                                      and listing portfolio attributes.
-
-  `dim_listings`                      Current listing dimension, with
-                                      host and location relationships.
-
-  `dim_location`                      Geographic reference data for city
-                                      and country combinations.
-
-  `dim_date`                          Calendar dimension for date-based
-                                      analysis.
-  -----------------------------------------------------------------------
+| Model | Purpose |
+|---|---|
+| `fact_bookings` | Booking-level fact model, with one row per booking version and associated financial measures. |
+| `fact_booking_status_history` | Historical booking status transitions and version lifecycle information. |
+| `dim_hosts` | Current host dimension, with host and listing portfolio attributes. |
+| `dim_listings` | Current listing dimension, with host and location relationships. |
+| `dim_location` | Geographic reference data for city and country combinations. |
 
 Surrogate keys generated with `dbt_utils.generate_surrogate_key` support
 dimensional joins. Silver retains historical versions, while the Gold

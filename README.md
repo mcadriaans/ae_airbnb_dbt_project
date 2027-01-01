@@ -226,27 +226,13 @@ requiring every dashboard to rebuild the same business calculations.
 The project distinguishes potential revenue, actual revenue and revenue
 loss.
 
-  -----------------------------------------------------------------------
-  Measure                             Definition
-  ----------------------------------- -----------------------------------
-  Booking revenue                     Booking amount + cleaning fee +
-                                      service fee. Missing fee values are
-                                      treated as zero.
-
-  Actual revenue                      Cancellation fee for a cancelled
-                                      booking; otherwise booking revenue.
-
-  Gross revenue loss                  Full booking revenue for a
-                                      cancelled booking; zero for other
-                                      statuses.
-
-  Net revenue loss                    Booking revenue less the
-                                      cancellation fee for a cancelled
-                                      booking; zero for other statuses.
-
-  Cancellation revenue                Cancellation fees retained from
-                                      cancelled bookings.
-  -----------------------------------------------------------------------
+| Measure | Definition |
+|---|---|
+|  Booking revenue | Booking amount + cleaning fee + service fee. Missing fee values are treated as zero. |
+|  Actual revenue  | Cancellation fee for a cancelled booking; otherwise booking revenue. |
+|  Gross revenue loss  | Full booking revenue for a cancelled booking; zero for other statuses. |
+|  Net revenue loss | Booking revenue less the cancellation fee for a cancelled booking; zero for other statuses.|
+|  Cancellation revenue  | Cancellation fees retained from cancelled bookings. |
 
 Gross and net revenue loss are deliberately separate: gross loss
 measures the full potential revenue associated with cancelled bookings,

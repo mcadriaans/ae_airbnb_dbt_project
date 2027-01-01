@@ -61,7 +61,7 @@ These figures describe the project's dataset and calculation
 definitions; they are not claims about Airbnb's current global
 performance.
 
-**Dashboard:** \[Add Tableau Public dashboard URL\]
+**Dashboard:** https://public.tableau.com/app/profile/michele.adriaans/viz/140926_Cancellation_Analysis_Dashboard/Dashboard1
 
 ## Skills Demonstrated
 

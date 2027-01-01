@@ -1,3 +1,12 @@
+USE DATABASE AIRBNB;
+USE SCHEMA BRONZE;
+USE WAREHOUSE COMPUTE_WH;
+
+
+------------------------------------------------------------------------------
+-- Snowflake: ddl.sql
+-- Creates empty tables and defines column data types
+------------------------------------------------------------------------------
 -- DDL For My Tables
 CREATE OR REPLACE TABLE BRONZE_HOSTS (
     host_id NUMBER,
@@ -43,3 +52,5 @@ CREATE OR REPLACE TABLE BRONZE_BOOKINGS (
     updated_at TIMESTAMP,
     PRIMARY KEY (booking_id)
 );
+
+SHOW TABLES IN SCHEMA BRONZE;

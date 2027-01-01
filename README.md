@@ -10,7 +10,8 @@ The project transforms raw Airbnb booking data into tested,
 analytics-ready models, providing a foundation for analysing
 booking performance and cancellation-related revenue impact.
 
-![Project Architecture and Technology Overview]](assets/project_overview.png)
+
+![Airbnb Analytics Pipeline Architecture](assets/project_overview.png)
 
 ## Dashboard Preview
 
